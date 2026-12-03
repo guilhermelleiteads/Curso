@@ -1,0 +1,78 @@
+const styles = {
+  container: {
+    minHeight: "100vh",
+    background: "#f4f6f8",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  card: {
+    background: "#fff",
+    maxWidth: 800,
+    width: "100%",
+    padding: 30,
+    borderRadius: 15,
+    boxShadow: "0 4px 20px rgba(0,0,0,0.1)",
+  },
+  progress: {
+    width: "100%",
+    height: 12,
+    background: "#ddd",
+    borderRadius: 30,
+    overflow: "hidden",
+    marginBottom: 20,
+  },
+  progressBar: {
+    height: "100%",
+    background: "#4caf50",
+    transition: "0.3s",
+  },
+  optionButton: {
+    width: "100%",
+    padding: 15,
+    marginTop: 10,
+    borderRadius: 8,
+    border: "1px solid #ccc",
+    cursor: "pointer",
+    textAlign: "left",
+    fontSize: 15,
+  },
+  primaryButton: {
+    padding: "12px 18px",
+    margin: 5,
+    background: "#1976d2",
+    color: "#fff",
+    border: "none",
+    borderRadius: 8,
+    cursor: "pointer",
+  },
+  secondaryButton: {
+    padding: "12px 18px",
+    margin: 5,
+    background: "#666",
+    color: "#fff",
+    border: "none",
+    borderRadius: 8,
+    cursor: "pointer",
+  },
+  menu: {
+    width: "100%",
+    maxWidth: 1000,
+  },
+  quizCard: {
+    background: "#fff",
+    padding: 20,
+    borderRadius: 12,
+    marginBottom: 20,
+    boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+  },
+  buttonRow: {
+    width: "100%",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+};
+
+export default styles;

@@ -1,0 +1,2259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="bauhaus">
+  <title>Introdução - Universo da Mecânica</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@100..900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces (Bauhaus) */
+      --background: #f5f0e8;
+      --surface-container-low: #f2ede5;
+      --surface-container: #eee9e0;
+      --surface-container-high: #e8e3da;
+
+      /* Ink */
+      --on-surface: #1a1a1a;
+      --on-surface-variant: #4a4a4a;
+
+      /* Lines */
+      --outline: #1a1a1a;
+      --outline-variant: #d0cbc3;
+
+      /* Accents */
+      --primary: #1a1a1a;
+      --on-primary: #ffffff;
+      --primary-container: #ffcc00;
+      --on-primary-container: #1a1a1a;
+      --secondary: #e63b2e;
+      --tertiary: #0055ff;
+      --on-tertiary: #ffffff;
+      --error: #cc0000;
+      --on-error: #ffffff;
+
+      /* Data series */
+      --data-1: #e63b2e;
+      --data-2: #0055ff;
+      --data-3: #1a1a1a;
+      --data-4: #9a7300;
+      --data-context: #b5afa5;
+
+      /* Fonts */
+      --font-headline: 'Space Grotesk', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-label: 'Space Grotesk', sans-serif;
+
+      /* Shape */
+      --rounded: 0.125rem;
+      --rounded-lg: 0.25rem;
+      --rounded-full: 0.75rem;
+
+      /* Style effects */
+      --border-thick: 3px solid var(--outline);
+      --border-medium: 2px solid var(--outline);
+      --border-hairline: 1px solid var(--outline-variant);
+      --offset-shadow: 5px 5px 0 var(--outline);
+      --offset-shadow-sm: 3px 3px 0 var(--outline);
+      --rule-heavy: 6px solid var(--outline);
+
+      /* Semantic */
+      --positive: #116630;
+      --on-positive: #ffffff;
+      --positive-container: #d8efe0;
+      --error-container: #fadada;
+      --warning: #7a5500;
+      --warning-container: #fff2c2;
+      --focus: #0055ff;
+
+      /* Type scale (Focused Tool) */
+      --display-size: clamp(2rem, 1.5rem + 2.2vw, 3.35rem);
+      --headline-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.875rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+      --body-size: clamp(0.9375rem, 0.92rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-xl);
+      padding: var(--space-lg);
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Masthead */
+    .masthead {
+      display: grid;
+      grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+      border-bottom: var(--rule-heavy);
+      padding-bottom: var(--space-xl);
+    }
+
+    .kicker {
+      display: inline-block;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      background-color: var(--primary);
+      color: var(--on-primary);
+      padding: var(--space-xs) var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .kicker--blue {
+      background-color: var(--tertiary);
+      color: var(--on-tertiary);
+    }
+
+    .kicker--yellow {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      border: var(--border-medium);
+    }
+
+    .title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--display-size);
+      line-height: 1;
+      letter-spacing: -0.03em;
+      margin: 0 0 var(--space-md) 0;
+      color: var(--on-surface);
+    }
+
+    .title mark {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      padding-inline: var(--space-xs);
+      box-decoration-break: clone;
+    }
+
+    .lede {
+      margin: 0 0 var(--space-lg) 0;
+      max-width: 65ch;
+      color: var(--on-surface-variant);
+      font-size: var(--subhead-size);
+      line-height: 1.45;
+    }
+
+    /* Controls bar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      align-items: end;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .control-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface);
+    }
+
+    .segmented {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    /* Bauhaus Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border: var(--border-thick);
+      border-radius: var(--rounded);
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: var(--offset-shadow-sm);
+      transition: transform var(--dur-micro) var(--ease-out),
+                  background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .btn:hover:not(:disabled) {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      transform: translate(-1px, -1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translate(3px, 3px);
+      box-shadow: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn--primary {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .btn--blue {
+      background-color: var(--tertiary);
+      color: var(--on-tertiary);
+    }
+
+    .btn--blue:hover:not(:disabled) {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .btn--danger-armed {
+      background-color: var(--error);
+      color: var(--on-error);
+    }
+
+    .btn--sm {
+      min-height: 38px;
+      padding: var(--space-xs) var(--space-sm);
+    }
+
+    .btn.is-active {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .btn.is-active:hover:not(:disabled) {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    /* Scoreboard block */
+    .score-panel {
+      border: var(--border-thick);
+      border-radius: var(--rounded);
+      box-shadow: var(--offset-shadow);
+      background-color: var(--surface-container-low);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .score-panel__grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+      border-bottom: var(--border-medium);
+      padding-bottom: var(--space-md);
+    }
+
+    .metric-cell {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .metric-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+    }
+
+    .metric-value {
+      font-family: var(--font-headline);
+      font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+
+    .progress-segments {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--space-xs);
+    }
+
+    .progress-seg {
+      height: 12px;
+      border: var(--border-medium);
+      background-color: var(--background);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .progress-seg__fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--tertiary);
+      transition: width var(--dur-short) var(--ease-out);
+    }
+
+    .progress-seg__fill--done {
+      background-color: var(--positive);
+    }
+
+    .score-panel__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    .inline-status {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+
+    /* 5-Module Selector Grid */
+    .module-nav-section {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .module-nav {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .mod-tab {
+      text-align: left;
+      display: grid;
+      gap: var(--space-xs);
+      padding: var(--space-md);
+      border: var(--border-thick);
+      border-radius: var(--rounded);
+      background-color: var(--surface-container-low);
+      color: var(--on-surface);
+      box-shadow: var(--offset-shadow-sm);
+      cursor: pointer;
+      min-height: 44px;
+      transition: transform var(--dur-micro) var(--ease-out),
+                  background-color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .mod-tab:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: var(--offset-shadow);
+    }
+
+    .mod-tab:active {
+      transform: translate(3px, 3px);
+      box-shadow: none;
+    }
+
+    .mod-tab.is-active {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .mod-tab__top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .mod-tab__num {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .mod-tab__badge {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      padding: 0.1rem var(--space-xs);
+      border: var(--border-medium);
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mod-tab__badge--done {
+      background-color: var(--positive);
+      color: var(--on-positive);
+    }
+
+    .mod-tab__title {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .mod-tab__sub {
+      font-size: 0.85rem;
+      color: var(--on-surface-variant);
+      line-height: 1.3;
+    }
+
+    /* Module Workspace Section */
+    .workspace {
+      display: grid;
+      gap: var(--space-2xl);
+    }
+
+    .module-section {
+      --accent: var(--tertiary);
+      border-top: var(--space-sm) solid var(--accent);
+      padding-top: var(--space-lg);
+      display: grid;
+      gap: var(--space-lg);
+    }
+
+    .module-section[data-accent="red"] { --accent: var(--secondary); }
+    .module-section[data-accent="blue"] { --accent: var(--tertiary); }
+    .module-section[data-accent="yellow"] { --accent: var(--primary-container); }
+    .module-section[data-accent="black"] { --accent: var(--primary); }
+
+    .module-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: end;
+      border-bottom: var(--border-thick);
+      padding-bottom: var(--space-md);
+    }
+
+    .module-title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--headline-size);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      margin: var(--space-sm) 0 var(--space-xs) 0;
+    }
+
+    .module-desc {
+      margin: 0;
+      color: var(--on-surface-variant);
+      max-width: 65ch;
+    }
+
+    .module-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    /* Visual Aid Drawer */
+    .aid-panel {
+      border: var(--border-thick);
+      border-radius: var(--rounded);
+      box-shadow: var(--offset-shadow-sm);
+      background-color: var(--surface-container);
+      padding: var(--space-lg);
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: center;
+    }
+
+    .aid-panel[hidden] { display: none; }
+
+    .aid-svg-wrap {
+      border: var(--border-medium);
+      background-color: var(--background);
+      padding: var(--space-md);
+    }
+
+    .aid-svg-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .aid-points {
+      margin: 0;
+      padding-left: var(--space-lg);
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .aid-points li {
+      color: var(--on-surface);
+    }
+
+    /* Question Cards */
+    .questions-list {
+      display: grid;
+      gap: var(--space-lg);
+    }
+
+    .q-card {
+      border: var(--border-thick);
+      border-radius: var(--rounded);
+      box-shadow: var(--offset-shadow);
+      background-color: var(--surface-container-low);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .q-card__meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      border-bottom: var(--border-hairline);
+      padding-bottom: var(--space-sm);
+    }
+
+    .q-card__tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.15rem var(--space-sm);
+      border: var(--border-medium);
+      border-radius: var(--rounded);
+      background-color: var(--background);
+      color: var(--on-surface);
+    }
+
+    .tag--num {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .tag--correct {
+      background-color: var(--positive);
+      color: var(--on-positive);
+    }
+
+    .tag--wrong {
+      background-color: var(--error);
+      color: var(--on-error);
+    }
+
+    .tag--pending {
+      background-color: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+
+    .q-card__prompt {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      line-height: 1.45;
+      margin: 0;
+      max-width: 65ch;
+      color: var(--on-surface);
+    }
+
+    .options-grid {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .opt-btn {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr) auto;
+      gap: var(--space-md);
+      align-items: center;
+      text-align: left;
+      width: 100%;
+      min-height: 48px;
+      padding: var(--space-sm) var(--space-md);
+      border: var(--border-medium);
+      border-radius: var(--rounded);
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-size: var(--body-size);
+      line-height: 1.4;
+      cursor: pointer;
+      transition: transform var(--dur-micro) var(--ease-out),
+                  background-color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .opt-btn:hover:not(:disabled) {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      transform: translate(-2px, -2px);
+      box-shadow: var(--offset-shadow-sm);
+    }
+
+    .opt-btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    .opt-btn:disabled {
+      cursor: default;
+    }
+
+    .opt-letter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border: var(--border-medium);
+      background-color: var(--surface-container-high);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+    }
+
+    .opt-btn--correct {
+      background-color: var(--positive-container);
+      border-color: var(--positive);
+      box-shadow: inset 6px 0 0 var(--positive);
+    }
+
+    .opt-btn--correct .opt-letter {
+      background-color: var(--positive);
+      color: var(--on-positive);
+      border-color: var(--positive);
+    }
+
+    .opt-btn--wrong {
+      background-color: var(--error-container);
+      border-color: var(--error);
+      box-shadow: inset 6px 0 0 var(--error);
+    }
+
+    .opt-btn--wrong .opt-letter {
+      background-color: var(--error);
+      color: var(--on-error);
+      border-color: var(--error);
+    }
+
+    .opt-btn--dimmed {
+      opacity: 0.72;
+    }
+
+    .opt-mark {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* Explanation callout */
+    .feedback-box {
+      border: var(--border-medium);
+      border-left-width: 6px;
+      padding: var(--space-md);
+      background-color: var(--background);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .feedback-box--correct {
+      border-left-color: var(--positive);
+    }
+
+    .feedback-box--wrong {
+      border-left-color: var(--error);
+    }
+
+    .feedback-box__head {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .feedback-box--correct .feedback-box__head {
+      color: var(--positive);
+    }
+
+    .feedback-box--wrong .feedback-box__head {
+      color: var(--error);
+    }
+
+    .feedback-box__body {
+      margin: 0;
+      max-width: 65ch;
+      color: var(--on-surface);
+    }
+
+    /* Empty filter notice */
+    .empty-state {
+      border: var(--border-thick);
+      background-color: var(--surface-container);
+      padding: var(--space-xl);
+      display: grid;
+      gap: var(--space-md);
+      justify-items: start;
+    }
+
+    /* Module completion & footer navigation */
+    .module-footer {
+      border-top: var(--border-thick);
+      padding-top: var(--space-md);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-md);
+    }
+
+    .verdict-banner {
+      border: var(--border-thick);
+      box-shadow: var(--offset-shadow-sm);
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      padding: var(--space-md) var(--space-lg);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-md);
+    }
+
+    .verdict-banner__text {
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .verdict-banner__title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--subhead-size);
+      margin: 0;
+    }
+
+    /* Consolidated Analytics & Table Section */
+    .summary-section {
+      border-top: var(--rule-heavy);
+      padding-top: var(--space-xl);
+      display: grid;
+      gap: var(--space-lg);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.25fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .chart-frame {
+      border: var(--border-thick);
+      border-radius: var(--rounded);
+      box-shadow: var(--offset-shadow);
+      background-color: var(--surface-container-low);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .chart-title {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 700;
+      margin: 0;
+      border-bottom: var(--border-thick);
+      padding-bottom: var(--space-sm);
+    }
+
+    .chart-container {
+      min-height: 240px;
+      width: 100%;
+    }
+
+    .chart-container svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .table-frame {
+      border: var(--border-thick);
+      border-radius: var(--rounded);
+      box-shadow: var(--offset-shadow);
+      background-color: var(--surface-container-low);
+      overflow-x: auto;
+    }
+
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    .summary-table th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      background-color: var(--surface-container-high);
+      border-bottom: var(--border-thick);
+    }
+
+    .summary-table td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--border-hairline);
+      vertical-align: middle;
+    }
+
+    .summary-table td.num,
+    .summary-table th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Footer */
+    .source-footer {
+      border-top: var(--border-thick);
+      padding-top: var(--space-md);
+      padding-bottom: var(--space-xl);
+      color: var(--on-surface-variant);
+      font-size: 0.875rem;
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    @media (max-width: 900px) {
+      .masthead,
+      .module-head,
+      .aid-panel,
+      .summary-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .module-actions {
+        justify-content: flex-start;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-lg);
+      }
+      .score-panel__grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-sm);
+      }
+      .opt-btn {
+        grid-template-columns: 32px minmax(0, 1fr);
+      }
+      .opt-mark {
+        grid-column: 2;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+    <header class="masthead">
+      <div>
+        <span class="kicker">Telecurso 2000 · Caderno de Exercícios</span>
+        <h1 class="title">Universo da <mark>Mecânica</mark></h1>
+        <p class="lede">
+          Cinco questionários interativos reunindo os conceitos das teleaulas de Materiais, Máquinas Simples, Transmissão de Movimento, Evolução da Mecânica e Processos de Fabricação.
+        </p>
+        <div class="toolbar">
+          <div class="control-group">
+            <span class="control-label">Visualização</span>
+            <div class="segmented" role="group" aria-label="Modo de visualização">
+              <button type="button" id="view-single-btn" class="btn btn--sm is-active" onclick="setViewMode('single')">Um módulo por vez</button>
+              <button type="button" id="view-all-btn" class="btn btn--sm" onclick="setViewMode('all')">Todos os 5 módulos</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Filtrar questões</span>
+            <div class="segmented" role="group" aria-label="Filtro de questões">
+              <button type="button" id="filter-all-btn" class="btn btn--sm is-active" onclick="setFilterMode('all')">Todas (30)</button>
+              <button type="button" id="filter-pending-btn" class="btn btn--sm" onclick="setFilterMode('pending')">Pendentes</button>
+              <button type="button" id="filter-wrong-btn" class="btn btn--sm" onclick="setFilterMode('wrong')">Erradas</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="score-panel" aria-label="Desempenho geral">
+        <div class="score-panel__grid">
+          <div class="metric-cell">
+            <span class="metric-label">Respondidas</span>
+            <span class="metric-value" id="global-answered">0 / 30</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">Acertos</span>
+            <span class="metric-value" id="global-accuracy">0%</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">Módulos</span>
+            <span class="metric-value" id="global-modules">0 / 5</span>
+          </div>
+        </div>
+        <div>
+          <span class="metric-label">Progresso por módulo (01 a 05)</span>
+          <div class="progress-segments" id="global-segments" style="margin-top: var(--space-xs);"></div>
+        </div>
+        <div class="score-panel__actions">
+          <button type="button" class="btn btn--sm btn--blue" onclick="exportReport()">Exportar relatório</button>
+          <button type="button" id="reset-all-btn" class="btn btn--sm" onclick="handleResetAll(this)">Reiniciar tudo</button>
+        </div>
+        <p class="inline-status" id="global-status-msg" aria-live="polite">Selecione um módulo abaixo e clique em uma alternativa para conferir o gabarito comentado.</p>
+      </section>
+    </header>
+
+    <section class="module-nav-section" aria-label="Navegação entre os 5 módulos">
+      <span class="control-label">Os 5 Módulos do Questionário</span>
+      <nav class="module-nav" id="module-nav"></nav>
+    </section>
+
+    <main class="workspace" id="quiz-workspace"></main>
+
+    <section class="summary-section" aria-label="Comparativo de desempenho nos 5 módulos">
+      <div>
+        <span class="kicker kicker--blue">Painel Comparativo</span>
+        <h2 class="module-title">Desempenho por Módulo</h2>
+      </div>
+      <div class="summary-grid">
+        <div class="chart-frame">
+          <h3 class="chart-title">Taxa de acerto por módulo (%)</h3>
+          <div class="chart-container" id="module-chart-container"></div>
+        </div>
+        <div class="table-frame">
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th>Módulo</th>
+                <th>Tema central</th>
+                <th class="num">Resp.</th>
+                <th class="num">Acertos</th>
+                <th class="num">Taxa</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="summary-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer class="source-footer">
+      <strong>Fontes utilizadas</strong>
+      <span>
+        Baseado integralmente nas transcrições das 5 teleaulas do módulo <em>Universo da Mecânica</em> (Telecurso 2000 — Sistema FIESP e Fundação Roberto Marinho, canal Jean Brito): 01 Histórico, 02 Máquinas simples, 03 Transmissão e transformação de movimento, 04 Máquinas e 05 Industrialização e processo de fabricação.
+      </span>
+    </footer>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    const LETTERS = [`A`, `B`, `C`, `D`];
+
+    const MODULES = [
+      {
+        id: 1,
+        shortTitle: `Materiais`,
+        kicker: `Módulo 01 · Teleaula 01 — Histórico`,
+        title: `1. Materiais: Da Idade da Pedra ao Aço`,
+        subtitle: `Evolução das primeiras ferramentas em pedra, sílex, madeira e osso até a metalurgia do cobre, do bronze, do ferro fundido e do aço.`,
+        accent: `red`,
+        colorToken: `var(--data-1)`,
+        aidPoints: [
+          `Idade da Pedra: ferramentas de pedra, madeira, osso e chifre; sílex como perfurador e areia fina como abrasivo para polimento.`,
+          `Cobre: primeiro metal trabalhado por deformação a frio, depois por forja a quente e por fundição em moldes.`,
+          `Bronze: primeira liga metálica, obtida ao fundir cobre com estanho — mais duro e resistente que o cobre.`,
+          `Ferro e Aço: fusão acima de 1.000 °C com carvão e injeção de ar; reduzir o carbono absorvido transforma o ferro quebradiço em aço.`
+        ],
+        aidSvg: `<svg viewBox="0 0 460 130" aria-hidden="true">
+          <rect x="8" y="34" width="76" height="54" fill="var(--surface-container-high)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="46" y="57" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">PEDRA</text>
+          <text x="46" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">Sílex + Areia</text>
+          <line x1="84" y1="61" x2="100" y2="61" stroke="var(--outline)" stroke-width="2"/>
+          <rect x="100" y="34" width="78" height="54" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="139" y="57" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">COBRE</text>
+          <text x="139" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">Forja / Fundição</text>
+          <line x1="178" y1="61" x2="194" y2="61" stroke="var(--outline)" stroke-width="2"/>
+          <rect x="194" y="34" width="80" height="54" fill="var(--primary-container)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="234" y="57" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-primary-container)">BRONZE</text>
+          <text x="234" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary-container)">Cobre + Estanho</text>
+          <line x1="274" y1="61" x2="290" y2="61" stroke="var(--outline)" stroke-width="2"/>
+          <rect x="290" y="34" width="76" height="54" fill="var(--tertiary)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="328" y="57" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-tertiary)">FERRO</text>
+          <text x="328" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-tertiary)">&gt; 1.000 °C</text>
+          <line x1="366" y1="61" x2="382" y2="61" stroke="var(--outline)" stroke-width="2"/>
+          <rect x="382" y="34" width="70" height="54" fill="var(--primary)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="417" y="57" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-primary)">AÇO</text>
+          <text x="417" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary)">- Carbono</text>
+          <text x="8" y="20" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface-variant)">LINHA EVOLUTIVA DOS MATERIAIS</text>
+          <text x="8" y="114" font-family="Inter, sans-serif" font-size="10" fill="var(--on-surface-variant)">Carvão + injeção de ar no forno permitiram fundir o ferro.</text>
+        </svg>`,
+        questions: [
+          {
+            id: `m1q1`,
+            topic: `Idade da Pedra e Abrasivos`,
+            prompt: `Na Idade da Pedra, como o homem primitivo fazia para polir a superfície de suas ferramentas, aplicando um princípio semelhante ao da lixa atual?`,
+            options: [
+              `Aquecia a pedra na fogueira e mergulhava rapidamente em água fria.`,
+              `Colocava areia bem fininha entre a ferramenta e o objeto e raspava, usando o atrito dos grãos abrasivos.`,
+              `Batia uma lasca de cobre contra o sílex até arredondar as arestas.`,
+              `Aplicava gordura animal e esfregava com ossos polidos.`
+            ],
+            correct: 1,
+            explanation: `O homem primitivo colocava areia bem fininha entre a ferramenta e o objeto e raspava; o atrito dos pequenos grãozinhos abrasivos deixava a superfície bem lisa e polida — a mesma ideia da lixa.`
+          },
+          {
+            id: `m1q2`,
+            topic: `Propriedades do Sílex`,
+            prompt: `Por que o sílex era um material tão comum e útil na fabricação dos primeiros utensílios, funcionando inclusive como perfurador?`,
+            options: [
+              `Porque derretia em fogueiras comuns, facilitando a moldagem.`,
+              `Porque era um tipo de pedra muito dura existente na natureza, capaz de furar madeira e até outras pedras.`,
+              `Porque era leve e flexível como a madeira e o chifre.`,
+              `Porque tinha brilho metálico e podia ser dobrado a frio.`
+            ],
+            correct: 1,
+            explanation: `Além de madeira, osso e chifre, o homem usava o sílex — uma pedra bastante dura — para fazer estacas, machados, raspar peles e perfurar madeira e outras pedras.`
+          },
+          {
+            id: `m1q3`,
+            topic: `Forja a Quente e Fundição`,
+            prompt: `Após a deformação a frio e a forja a quente do cobre, qual avanço significativo a fundição de metais trouxe para a produção de objetos?`,
+            options: [
+              `Permitiu fabricar peças com maior rapidez e maior riqueza de detalhes, incluindo panelas, enfeites e joias.`,
+              `Tornou o cobre mais duro que o aço sem precisar de moldes.`,
+              `Substituiu completamente a necessidade de aquecer o metal.`,
+              `Transformou o cobre líquido diretamente em sílex polido.`
+            ],
+            correct: 0,
+            explanation: `Na fundição, o metal é derretido até o estado líquido e colocado em uma forma, solidificando no formato desejado com muito mais rapidez e riqueza de detalhes.`
+          },
+          {
+            id: `m1q4`,
+            topic: `Primeira Liga Metálica`,
+            prompt: `O que caracteriza uma liga metálica e como o homem obteve o bronze, sua primeira liga?`,
+            options: [
+              `É a mistura de pedra e carvão; o bronze surgiu da mistura de ferro com areia.`,
+              `É a mistura de dois ou mais metais; o bronze nasceu ao fundir cobre com um pouco de estanho.`,
+              `É a purificação de um único metal; o bronze veio apenas da forja a frio do cobre.`,
+              `É o aquecimento do ouro com prata em moldes de madeira.`
+            ],
+            correct: 1,
+            explanation: `Liga metálica é a mistura de dois ou mais metais. Fundindo cobre com estanho, obteve-se o bronze, mais duro e resistente à deformação que o cobre puro.`
+          },
+          {
+            id: `m1q5`,
+            topic: `Fusão do Ferro`,
+            prompt: `Para derreter o ferro é necessária uma temperatura acima de 1.000 °C. Qual foi a descoberta técnica que permitiu alcançar essa temperatura nos fornos?`,
+            options: [
+              `Misturar estanho ao minério de ferro para reduzir o ponto de fusão.`,
+              `Aquecer o ferro junto com carvão e injetar bastante ar dentro do forno.`,
+              `Polir o ferro com areia fina antes de levá-lo ao sol.`,
+              `Realizar apenas deformação a frio com martelos de bronze.`
+            ],
+            correct: 1,
+            explanation: `O avanço decisivo ocorreu quando se percebeu que o ferro precisava ser aquecido junto com carvão e receber forte injeção de ar dentro do forno.`
+          },
+          {
+            id: `m1q6`,
+            topic: `Carbono e Origem do Aço`,
+            prompt: `O ferro fundido diretamente com carvão saía muito duro e quebradiço porque absorvia carbono. Como o homem superou essa limitação para produzir o aço?`,
+            options: [
+              `Aumentando ainda mais a quantidade de carvão misturado ao metal.`,
+              `Aprendendo que o ferro com pouco carbono — o aço — fica resistente e bem menos quebradiço.`,
+              `Adicionando grandes porções de chumbo para amolecer o ferro.`,
+              `Retornando às ferramentas de pedra lascada para cortes finos.`
+            ],
+            correct: 1,
+            explanation: `Quanto menos carbono o ferro absorve, melhor ele fica: mais resistente e menos quebradiço. Esse ferro com pouco carbono é o aço, que substituiu o cobre e o bronze.`
+          }
+        ]
+      },
+      {
+        id: 2,
+        shortTitle: `Máquinas Simples`,
+        kicker: `Módulo 02 · Teleaula 02 — Máquinas Simples`,
+        title: `2. Máquinas Simples: Alavanca, Plano Inclinado e Roda`,
+        subtitle: `Os princípios mecânicos fundamentais que economizam força e estruturam desde ferramentas manuais até modernas máquinas CNC.`,
+        accent: `blue`,
+        colorToken: `var(--data-2)`,
+        aidPoints: [
+          `Alavanca: barra rígida que gira ao redor de um ponto de apoio. Classifica-se em interfixa (tesoura), inter-resistente (carrinho) e interpotente (pinça, braço).`,
+          `Plano inclinado: superfície em ângulo entre 0° e 90°; quanto menos inclinado, menor a força e maior o comprimento.`,
+          `Cunha (dois planos inclinados: machado, prego, formão, ferramenta CNC) e Parafuso (plano inclinado enrolado em um cilindro).`,
+          `Roda: surgiu de roletes de troncos -> roda com eixo -> engrenagens e roldanas (fixa muda direção e sentido da força).`
+        ],
+        aidSvg: `<svg viewBox="0 0 460 130" aria-hidden="true">
+          <text x="10" y="18" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface-variant)">TRÊS MÁQUINAS SIMPLES FUNDAMENTAIS</text>
+          <rect x="10" y="28" width="138" height="92" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="2"/>
+          <line x1="26" y1="86" x2="132" y2="62" stroke="var(--outline)" stroke-width="4"/>
+          <polygon points="72,96 84,74 96,96" fill="var(--secondary)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="79" y="112" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface)">ALAVANCA</text>
+          <rect x="161" y="28" width="138" height="92" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="2"/>
+          <polygon points="178,94 282,94 282,48" fill="var(--primary-container)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="230" y="112" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface)">PLANO INCLINADO</text>
+          <rect x="312" y="28" width="138" height="92" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="2"/>
+          <circle cx="381" cy="68" r="24" fill="var(--tertiary)" stroke="var(--outline)" stroke-width="2"/>
+          <circle cx="381" cy="68" r="7" fill="var(--background)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="381" y="112" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface)">RODA / ROLDANA</text>
+        </svg>`,
+        questions: [
+          {
+            id: `m2q1`,
+            topic: `Conceito de Alavanca`,
+            prompt: `O que define uma alavanca como máquina simples e qual benefício ela proporciona ao trabalhador?`,
+            options: [
+              `É uma superfície circular dentada que elimina o atrito em eixos.`,
+              `É um corpo alongado e rígido que gira ao redor de um ponto de apoio, permitindo fazer o mesmo trabalho com menos força.`,
+              `É uma barra flexível usada apenas para amortecer impactos de martelo.`,
+              `É um cilindro com rosca interna utilizado para vedar tubos.`
+            ],
+            correct: 1,
+            explanation: `A alavanca é um elemento alongado e rígido capaz de girar ao redor de um ponto de apoio, possibilitando deslocar cargas pesadas usando menos força.`
+          },
+          {
+            id: `m2q2`,
+            topic: `Tipos de Alavanca`,
+            prompt: `As alavancas dividem-se em interfixa, inter-resistente e interpotente conforme a posição do ponto de apoio em relação às forças. Qual associação apresenta exemplos corretos?`,
+            options: [
+              `Interfixa: carrinho de construção; Inter-resistente: pinça; Interpotente: gangorra.`,
+              `Interfixa: tesoura e gangorra; Inter-resistente: abridor e carrinho de construção; Interpotente: pinça e braço humano.`,
+              `Interfixa: braço humano; Inter-resistente: tesoura; Interpotente: abridor.`,
+              `Todas as alavancas do esqueleto humano são do tipo interfixa.`
+            ],
+            correct: 1,
+            explanation: `Na teleaula: tesoura e gangorra são interfixas; abridor e carrinho de construção são inter-resistentes; pinça e braço humano são exemplos de alavancas interpotentes.`
+          },
+          {
+            id: `m2q3`,
+            topic: `Plano Inclinado`,
+            prompt: `Um plano inclinado forma com a horizontal um ângulo entre 0° e 90°. O que acontece ao reduzirmos a inclinação de uma rampa para subir uma carga?`,
+            options: [
+              `A força exigida diminui, porém o plano inclinado fica necessariamente mais comprido.`,
+              `A força exigida aumenta na mesma proporção em que a rampa encurta.`,
+              `O esforço não muda em relação a erguer o peso na vertical.`,
+              `A rampa passa a funcionar como uma roldana fixa.`
+            ],
+            correct: 0,
+            explanation: `Quanto menos inclinada for a rampa, menor é a força necessária para vencer o desnível; em contrapartida, o comprimento da rampa precisa ser maior.`
+          },
+          {
+            id: `m2q4`,
+            topic: `Cunha e Parafuso`,
+            prompt: `O fio de corte de uma talhadeira ou formão, a ponta de um prego e a rosca de um parafuso utilizam o princípio de qual máquina simples?`,
+            options: [
+              `Da roldana móvel.`,
+              `Da alavanca inter-resistente.`,
+              `Do plano inclinado (a cunha combina dois planos inclinados; o parafuso é um plano inclinado enrolado em um cilindro).`,
+              `Da polia ligada por correia.`
+            ],
+            correct: 2,
+            explanation: `A cunha resulta da combinação de dois planos inclinados (presente em pregos, chaves de fenda, formões e ferramentas da CNC) e a rosca do parafuso é um plano inclinado enrolado num cilindro.`
+          },
+          {
+            id: `m2q5`,
+            topic: `Evolução e Frutos da Roda`,
+            prompt: `Como provavelmente surgiu a roda na história humana e quais dois dispositivos essenciais da mecânica derivam diretamente dela?`,
+            options: [
+              `Surgiu na forma de roletes feitos de troncos de árvores, evoluindo para rodas ligadas por eixo; dela derivam engrenagens e roldanas.`,
+              `Foi inventada junto com o torno CNC e originou apenas as alavancas e as cunhas.`,
+              `Surgiu da fundição do aço inoxidável e deu origem às rampas de acesso.`,
+              `Nasceu da observação do vento e originou exclusivamente os parafusos.`
+            ],
+            correct: 0,
+            explanation: `Roletes de troncos ajudavam a deslocar cargas pesadas; deles passou-se às rodas ligadas por eixo, que mais tarde geraram frutos fundamentais como engrenagens e roldanas.`
+          },
+          {
+            id: `m2q6`,
+            topic: `Roldana Fixa e CNC`,
+            prompt: `Qual é a vantagem de utilizar uma roldana fixa presa a um suporte para erguer um peso, e o que podemos afirmar sobre a presença das máquinas simples em uma máquina CNC?`,
+            options: [
+              `A roldana fixa reduz o peso pela metade; máquinas CNC dispensam qualquer máquina simples.`,
+              `A roldana fixa muda a direção e o sentido da força aplicada (puxa para baixo para subir o peso); mesmo a máquina CNC está cheia de alavancas, cunhas e roscas.`,
+              `A roldana fixa transforma movimento retilíneo em calor; a CNC usa apenas ímãs.`,
+              `A roldana fixa só funciona em planos inclinados de 90°.`
+            ],
+            correct: 1,
+            explanation: `A roldana fixa permite puxar para baixo para elevar o peso com comodidade e segurança, mudando direção e sentido da força. Além disso, até máquinas CNC modernas dependem de alavancas, cunhas (ferramentas de corte) e roscas.`
+          }
+        ]
+      },
+      {
+        id: 3,
+        shortTitle: `Transmissão`,
+        kicker: `Módulo 03 · Teleaula 03 — Transmissão e Transformação`,
+        title: `3. Máquinas: Transmissão e Transformação de Movimento`,
+        subtitle: `Diferença entre transmitir e transformar movimento usando polias, engrenagens, excêntrico, cremalheira, biela-manivela e came.`,
+        accent: `yellow`,
+        colorToken: `var(--data-4)`,
+        aidPoints: [
+          `Transmissão: o movimento passa de um órgão a outro mantendo o mesmo tipo (ex.: circular para circular), podendo variar a velocidade.`,
+          `Polias e correias: polia motora (motriz, ligada ao motor) aciona a polia movida.`,
+          `Engrenagens: rodas dentadas que invertem o sentido de giro; uma engrenagem intermediária mantém o mesmo sentido de rotação.`,
+          `Transformação: muda o tipo de movimento (circular ↔ retilíneo/alternativo) via excêntrico, pinhão-cremalheira, biela-manivela ou came.`
+        ],
+        aidSvg: `<svg viewBox="0 0 460 130" aria-hidden="true">
+          <rect x="10" y="14" width="210" height="104" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="20" y="34" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--tertiary)">TRANSMISSÃO (MESMO TIPO)</text>
+          <circle cx="62" cy="74" r="24" fill="var(--primary-container)" stroke="var(--outline)" stroke-width="2"/>
+          <circle cx="156" cy="74" r="16" fill="var(--background)" stroke="var(--outline)" stroke-width="2"/>
+          <line x1="62" y1="50" x2="156" y2="58" stroke="var(--outline)" stroke-width="2"/>
+          <line x1="62" y1="98" x2="156" y2="90" stroke="var(--outline)" stroke-width="2"/>
+          <text x="114" y="110" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">Polia motora → Polia movida</text>
+          <rect x="236" y="14" width="214" height="104" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="2"/>
+          <rect x="236" y="14" width="214" height="6" fill="var(--secondary)"/>
+          <text x="246" y="36" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface)">TRANSFORMAÇÃO (MUDA TIPO)</text>
+          <circle cx="290" cy="64" r="18" fill="var(--secondary)" stroke="var(--outline)" stroke-width="2"/>
+          <rect x="260" y="84" width="160" height="12" fill="var(--primary)" stroke="var(--outline)" stroke-width="2"/>
+          <line x1="340" y1="64" x2="410" y2="64" stroke="var(--outline)" stroke-width="2"/>
+          <polygon points="410,59 420,64 410,69" fill="var(--outline)"/>
+          <text x="343" y="110" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">Pinhão (circular) ↔ Cremalheira (retilíneo)</text>
+        </svg>`,
+        questions: [
+          {
+            id: `m3q1`,
+            topic: `Transmissão vs. Transformação`,
+            prompt: `Qual é a diferença essencial entre transmissão de movimento e transformação de movimento em uma máquina?`,
+            options: [
+              `Na transmissão o tipo de movimento permanece o mesmo (ex.: circular para circular), podendo variar a velocidade; na transformação há mudança do tipo de movimento (ex.: circular para retilíneo).`,
+              `Na transmissão é proibido alterar a velocidade entre os eixos; na transformação a rotação permanece constante.`,
+              `Transmissão ocorre apenas em tornos automáticos; transformação ocorre apenas em furadeiras manuais.`,
+              `Não há distinção técnica: ambos significam troca de sentido de rotação.`
+            ],
+            correct: 0,
+            explanation: `Transmissão é a passagem de movimento de um órgão a outro sem mudar o tipo de movimento (mesmo havendo variação de rotação). Quando o tipo de movimento muda, ocorre transformação.`
+          },
+          {
+            id: `m3q2`,
+            topic: `Sistema de Polias e Correias`,
+            prompt: `Em um sistema com duas polias acopladas por correia, como se chamam cada uma das polias e qual movimento o conjunto realiza?`,
+            options: [
+              `Polia fixa e polia móvel; transforma movimento circular em alternativo.`,
+              `Polia motora (ou motriz), ligada ao motor, e polia movida, acionada pela correia; transmite movimento circular para circular.`,
+              `Pinhão e cremalheira; realiza movimento exclusivamente retilíneo.`,
+              `Biela e manivela; inverte obrigatoriamente o tipo de movimento.`
+            ],
+            correct: 1,
+            explanation: `A polia ligada ao motor é a polia motora (motriz) e a que recebe o movimento pela correia é a movida. Trata-se do sistema mais antigo e simples de transmissão de movimento.`
+          },
+          {
+            id: `m3q3`,
+            topic: `Engrenagens e Sentido de Giro`,
+            prompt: `Duas engrenagens acopladas diretamente giram em sentidos contrários. O que deve ser feito para manter o mesmo sentido de rotação entre a engrenagem motora e a movida?`,
+            options: [
+              `Colocar uma engrenagem intermediária entre as duas.`,
+              `Substituir uma das engrenagens por uma barra de cremalheira.`,
+              `Reduzir o número de dentes pela metade na primeira engrenagem.`,
+              `Fixar as duas engrenagens sobre o mesmo parafuso.`
+            ],
+            correct: 0,
+            explanation: `Como uma engrenagem faz a outra girar em sentido contrário, basta intercalar uma engrenagem intermediária entre as duas para recuperar o mesmo sentido de rotação.`
+          },
+          {
+            id: `m3q4`,
+            topic: `Pinhão e Cremalheira`,
+            prompt: `Onde o sistema cremalheira e pinhão é aplicado na oficina e no cotidiano, e qual conversão de movimento ele executa?`,
+            options: [
+              `Em correias de furadeiras, mantendo rotação circular contínua.`,
+              `Sob o barramento do torno e em portões eletrônicos, transformando o movimento circular do pinhão em movimento retilíneo da barra dentada (ou vice-versa).`,
+              `Em roldanas de construção, multiplicando forças sem dentes.`,
+              `Em moinhos de vento, para evitar a quebra de pás de madeira.`
+            ],
+            correct: 1,
+            explanation: `O pinhão (roda dentada) engrena nos dentes trapezoidais da cremalheira (barra horizontal), convertendo movimento circular em retilíneo para frente e para trás, ou vice-versa.`
+          },
+          {
+            id: `m3q5`,
+            topic: `Biela-Manivela`,
+            prompt: `Qual mecanismo aparece tanto em serras elétricas de vaivém quanto nos motores a explosão dos automóveis?`,
+            options: [
+              `Roldana fixa com cabo de aço.`,
+              `Sistema biela-manivela, que transforma movimento circular em retilíneo alternativo (ou o inverso).`,
+              `Plano inclinado em formato de cunha simples.`,
+              `Polia motora sem correia.`
+            ],
+            correct: 1,
+            explanation: `Na biela-manivela, a manivela conectada à biela converte rotação em movimento retilíneo (como na serra elétrica) e nos motores a explosão transmite força e movimento contínuo.`
+          },
+          {
+            id: `m3q6`,
+            topic: `Excêntrico e Came`,
+            prompt: `O excêntrico observado em uma prensa e os cames montados no eixo de comando de tornos automáticos têm em comum a função de:`,
+            options: [
+              `Transformar movimento circular em movimento retilíneo ou alternativo para prensar, posicionar ferramentas ou acionar comandos.`,
+              `Realizar transmissão pura de movimento circular para circular à longa distância.`,
+              `Substituir o aço por bronze nas engrenagens do câmbio.`,
+              `Gerar energia elétrica por atrito entre peças de plástico.`
+            ],
+            correct: 0,
+            explanation: `Tanto o excêntrico (prensa) quanto o came (eixo de comando de tornos automáticos) transformam o movimento rotatório em movimento retilíneo/alternativo de trabalho.`
+          }
+        ]
+      },
+      {
+        id: 4,
+        shortTitle: `Mecânica`,
+        kicker: `Módulo 04 · Teleaula 04 — Máquinas e Evolução`,
+        title: `4. Mecânica: Fontes de Energia, Vapor e Padronização`,
+        subtitle: `Da força muscular às forças da natureza, máquina-ferramenta, máquina a vapor (CV), sistema Whitworth, eletricidade e automação.`,
+        accent: `black`,
+        colorToken: `var(--data-3)`,
+        aidPoints: [
+          `Fontes de energia: força muscular -> tração animal (moendas, olarias) -> roda d'água -> energia do vento (moinhos, velas).`,
+          `Máquina-ferramenta: surgiu quando a ferramenta deixou a mão do operador e foi fixada à máquina.`,
+          `Máquina a vapor (James Watt): 1 CV = trabalho de elevar 75 kgf a 1 m em 1 s. Impulsionou precisão de cilindros, tubos e válvulas.`,
+          `Sistema Whitworth (padronização de roscas e intercambialidade) + motores elétricos ("elétron"/âmbar) + máquinas automáticas (24.000 parafusos/h).`
+        ],
+        aidSvg: `<svg viewBox="0 0 460 130" aria-hidden="true">
+          <text x="10" y="18" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface-variant)">SALTO PRODUTIVO E PADRONIZAÇÃO</text>
+          <rect x="10" y="28" width="102" height="86" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="61" y="54" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">NATUREZA</text>
+          <text x="61" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">Animal · Água</text>
+          <text x="61" y="86" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">Vento</text>
+          <rect x="122" y="28" width="106" height="86" fill="var(--surface-container-high)" stroke="var(--outline)" stroke-width="2"/>
+          <rect x="122" y="28" width="106" height="7" fill="var(--secondary)"/>
+          <text x="175" y="54" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">VAPOR</text>
+          <text x="175" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">1 CV = 75 kgf·m/s</text>
+          <text x="175" y="86" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">James Watt</text>
+          <rect x="238" y="28" width="104" height="86" fill="var(--primary-container)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="290" y="54" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-primary-container)">WHITWORTH</text>
+          <text x="290" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary-container)">Roscas padrão</text>
+          <text x="290" y="86" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary-container)">Intercambiável</text>
+          <rect x="352" y="28" width="98" height="86" fill="var(--tertiary)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="401" y="54" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-tertiary)">ELÉTRICA</text>
+          <text x="401" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-tertiary)">Automáticas</text>
+          <text x="401" y="86" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-tertiary)">24 mil/hora</text>
+        </svg>`,
+        questions: [
+          {
+            id: `m4q1`,
+            topic: `Forças da Natureza`,
+            prompt: `Para diminuir o esforço muscular e acelerar a produção antes da máquina a vapor, quais fontes naturais o homem passou a aproveitar conforme a disponibilidade do local?`,
+            options: [
+              `Tração animal (moendas e olarias), força da queda d'água (roda d'água) e energia do vento (moinhos e barcos a vela).`,
+              `Exclusivamente energia elétrica de baterias de lítio e motores a explosão.`,
+              `Apenas vapor de caldeiras solares acopladas a tornos CNC.`,
+              `Somente a força muscular coletiva em oficinas artesanais sem animais.`
+            ],
+            correct: 0,
+            explanation: `O homem substituiu parte do trabalho muscular usando tração animal (como burros em moendas e olarias), rodas d'água movidas por quedas d'água e a força dos ventos em moinhos e velas.`
+          },
+          {
+            id: `m4q2`,
+            topic: `Nascimento da Máquina-Ferramenta`,
+            prompt: `Nos primeiros tornos antigos, o operador pedalava e segurava a ferramenta na mão. Qual mudança deu origem à "máquina-ferramenta"?`,
+            options: [
+              `A substituição completa dos metais por madeira maciça.`,
+              `O ato de fixar a ferramenta diretamente à própria máquina, aumentando a produção e a qualidade final.`,
+              `A eliminação do movimento de rotação da peça no torno.`,
+              `O uso obrigatório de locomotivas a vapor em cada bancada.`
+            ],
+            correct: 1,
+            explanation: `Quando a ferramenta deixou de ficar na mão do operador e passou a ser fixada na máquina, surgiu a máquina-ferramenta, elevando muito a capacidade produtiva e a qualidade.`
+          },
+          {
+            id: `m4q3`,
+            topic: `Unidade Cavalo-Vapor (CV)`,
+            prompt: `Com a máquina a vapor projetada por James Watt, foi criada a unidade cavalo-vapor (CV) para comparar sua potência à dos cavalos. Como se define 1 CV?`,
+            options: [
+              `A energia para mover um trem Maria Fumaça a 90 km/h durante 1 minuto.`,
+              `O trabalho de elevar uma carga de 75 quilogramas-força (kgf) a 1 metro de altura em 1 segundo.`,
+              `A força necessária para dobrar uma chapa de aço de 75 mm.`,
+              `A rotação de 1.200 voltas por segundo em uma roda d'água.`
+            ],
+            correct: 1,
+            explanation: `Convencionou-se que um cavalo realizava o trabalho de 75 kgf·m/s (elevar 75 kgf a 1 m de altura em 1 s), definindo a potência de 1 cavalo-vapor (1 CV).`
+          },
+          {
+            id: `m4q4`,
+            topic: `Efeito em Cadeia do Vapor`,
+            prompt: `Por que o uso da máquina a vapor (como na locomotiva Maria Fumaça) provocou um grande desenvolvimento em toda a mecânica de oficina?`,
+            options: [
+              `Porque seus componentes (tubos, cilindros, válvulas) trabalhavam em altas pressões e velocidades, exigindo materiais melhores, medidas exatas e máquinas-ferramentas mais precisas.`,
+              `Porque funcionava com peças rústicas e sem acabamento, dispensando medições.`,
+              `Porque acabou com a necessidade de fundir ferro ou fabricar parafusos.`,
+              `Porque substituiu o carvão e a lenha por pedras de sílex.`
+            ],
+            correct: 0,
+            explanation: `"Uma coisa puxa a outra": os grandes esforços, pressões e velocidades da máquina a vapor exigiram ótimo acabamento e dimensões exatas, forçando a evolução das máquinas-ferramentas.`
+          },
+          {
+            id: `m4q5`,
+            topic: `Sistema Whitworth e Normalização`,
+            prompt: `Qual problema crônico das oficinas mecânicas foi resolvido pelo sistema Whitworth e pela medição padronizada de peças?`,
+            options: [
+              `A falta de vento em regiões afastadas do litoral.`,
+              `A ausência de intercambialidade, pois peças feitas em uma oficina não encaixavam nas de outra; Whitworth padronizou o perfil e os passos das roscas.`,
+              `O excesso de plástico granulado nos moldes de fundição.`,
+              `O aquecimento excessivo das roldanas fixas de madeira.`
+            ],
+            correct: 1,
+            explanation: `Antes de Whitworth, não havia normalização nem intercambialidade entre peças de oficinas diferentes. A padronização das roscas (sistema Whitworth) viabilizou porcas e parafusos compatíveis e a produção industrial.`
+          },
+          {
+            id: `m4q6`,
+            topic: `Eletricidade e Máquinas Automáticas`,
+            prompt: `De onde vem a palavra "eletricidade" e qual salto produtivo os motores elétricos e as máquinas automáticas proporcionaram no final do século XIX?`,
+            options: [
+              `Vem de "elétron" (âmbar em grego, estudado por Tales de Mileto); motores elétricos compactos e máquinas automáticas produziram em altíssima escala (ex.: 24 mil parafusos/hora), impulsionando a indústria automobilística.`,
+              `Vem de "vapor" em latim; reduziu a produção diária para priorizar peças únicas artesanais.`,
+              `Vem do nome de um torno de pedal; serviu apenas para acender lâmpadas sem mover máquinas.`,
+              `Vem da mistura de cobre e estanho; substituiu todas as engrenagens por vidro.`
+            ],
+            correct: 0,
+            explanation: `Tales de Mileto observou o âmbar ("elétron" em grego) atrair penas e palha ao ser atritado com lã. Motores elétricos e máquinas automáticas (fazendo 24.000 parafusos/hora contra 8.000/dia manual) impulsionaram a indústria automobilística.`
+          }
+        ]
+      },
+      {
+        id: 5,
+        shortTitle: `Fabricação`,
+        kicker: `Módulo 05 · Teleaula 05 — Industrialização e Processos`,
+        title: `5. Fabricação: Industrialização, Moldagem, Conformação, Corte e Junção`,
+        subtitle: `Expansão do comércio, divisão do trabalho nas fábricas e as quatro grandes famílias de processos de fabricação mecânica.`,
+        accent: `red`,
+        colorToken: `var(--data-1)`,
+        aidPoints: [
+          `Industrialização (~1800): expansão do comércio -> fábricas com divisão do trabalho (especialização por etapa) e produção em série.`,
+          `Moldagem: Fundição (metal líquido no molde; cuidado com chumbo -> saturnismo), Sinterização (acabamento pronto) e Injeção (plásticos e metais).`,
+          `Conformação: Curvamento, Laminação (cilindros como massa de pastel), Trefilação (fieiras finas), Dobramento e Estampagem (corte, dobra e repuxo).`,
+          `Corte (Fresadora: ferramenta gira / Torno: peça gira) e Junção (solda, rebite, colagem, parafusamento).`
+        ],
+        aidSvg: `<svg viewBox="0 0 460 130" aria-hidden="true">
+          <text x="10" y="18" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface-variant)">4 FAMÍLIAS DE PROCESSOS DE FABRICAÇÃO</text>
+          <rect x="10" y="28" width="104" height="90" fill="var(--primary-container)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="62" y="50" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-primary-container)">MOLDAGEM</text>
+          <text x="62" y="70" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary-container)">Fundição</text>
+          <text x="62" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary-container)">Sinterização</text>
+          <text x="62" y="98" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary-container)">Injeção</text>
+          <rect x="122" y="28" width="106" height="90" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="175" y="50" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">CONFORMAÇÃO</text>
+          <text x="175" y="70" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">Laminação</text>
+          <text x="175" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">Trefilação</text>
+          <text x="175" y="98" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">Estampagem</text>
+          <rect x="236" y="28" width="104" height="90" fill="var(--tertiary)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="288" y="50" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-tertiary)">CORTE</text>
+          <text x="288" y="70" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-tertiary)">Torno / Fresa</text>
+          <text x="288" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-tertiary)">Retífica / CNC</text>
+          <text x="288" y="98" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-tertiary)">Serrar / Limar</text>
+          <rect x="348" y="28" width="102" height="90" fill="var(--primary)" stroke="var(--outline)" stroke-width="2"/>
+          <text x="399" y="50" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-primary)">JUNÇÃO</text>
+          <text x="399" y="70" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary)">Soldagem</text>
+          <text x="399" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary)">Rebite / Cola</text>
+          <text x="399" y="98" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-primary)">Parafuso</text>
+        </svg>`,
+        questions: [
+          {
+            id: `m5q1`,
+            topic: `Industrialização e Divisão do Trabalho`,
+            prompt: `Por volta de 1800, o que impulsionou a transição do trabalho artesanal para as primeiras fábricas e como a produção foi reorganizada?`,
+            options: [
+              `A expansão rápida do comércio exigiu maior volume e velocidade; as fábricas dividiram o trabalho por seções e tarefas especializadas, implantando a produção em série.`,
+              `A falta de matéria-prima fez cada operário produzir uma peça do início ao fim isoladamente.`,
+              `O fechamento do comércio levou ao retorno das oficinas familiares rurais.`,
+              `A invenção dos robôs industriais em 1800 dispensou todos os operários.`
+            ],
+            correct: 0,
+            explanation: `Com a expansão do comércio, o sistema artesanal deu lugar às fábricas organizadas em seções com divisão do trabalho: cada operário tornou-se especialista em parte do processo, ampliando a produção em série.`
+          },
+          {
+            id: `m5q2`,
+            topic: `Processos de Moldagem`,
+            prompt: `Sobre fundição, sinterização e injeção (processos de moldagem), qual afirmação está correta conforme a teleaula?`,
+            options: [
+              `Na fundição com chumbo não há risco à saúde; na sinterização a peça sai sempre áspera e exige lixa pesada.`,
+              `A fundição solidifica metal líquido no molde (exigindo EPI contra saturnismo no uso de chumbo); a sinterização entrega acabamento perfeito sem retoque; e a injeção molda plásticos ou metais como alumínio e zinco.`,
+              `A injeção funciona apenas para plástico granulado, sendo impossível injetar ligas metálicas.`,
+              `Todos os três processos consistem em cortar chapas com ferramentas giratórias.`
+            ],
+            correct: 1,
+            explanation: `Na fundição, o metal líquido preenche o molde (com atenção à segurança para prevenir saturnismo ao lidar com chumbo); na sinterização (como na ponta da broca), a peça sai com acabamento perfeito sem retoque; e máquinas injetoras específicas processam tanto plásticos quanto metais como alumínio e zinco.`
+          },
+          {
+            id: `m5q3`,
+            topic: `Laminação e Trefilação`,
+            prompt: `Na família dos processos de conformação, qual é a diferença entre laminação e trefilação?`,
+            options: [
+              `Laminação une peças por solda forte; trefilação derrete lingotes em areia.`,
+              `Laminação comprime o material entre dois cilindros para gerar chapas e perfis (como massa de pastel); trefilação força o material a passar por fieiras cada vez mais finas.`,
+              `Laminação usa fresas rotativas; trefilação utiliza rebites e colagem.`,
+              `Ambos os termos designam apenas o dobramento manual de arames.`
+            ],
+            correct: 1,
+            explanation: `A laminação (muito usada na indústria de base) passa o metal entre dois cilindros compressores para formar chapas e perfis; já a trefilação puxa o material por fieiras progressivamente menores até atingir a espessura desejada.`
+          },
+          {
+            id: `m5q4`,
+            topic: `Estampagem e Dobramento`,
+            prompt: `Por que o processo de estampagem se destaca na produção em larga escala de peças feitas a partir de chapas metálicas?`,
+            options: [
+              `Porque permite realizar corte, dobra e repuxo na chapa — podendo executar as três operações juntas em uma única ferramenta.`,
+              `Porque trabalha exclusivamente com metal em estado líquido em altas temperaturas.`,
+              `Porque substitui a necessidade de energia elétrica por alavancas manuais simples.`,
+              `Porque serve apenas para afiar ferramentas de sílex e bronze.`
+            ],
+            correct: 0,
+            explanation: `Pelo processo de estampagem é possível fazer corte, dobra e repuxo na chapa (inclusive os três ao mesmo tempo em uma só ferramenta), garantindo rapidez em larga escala.`
+          },
+          {
+            id: `m5q5`,
+            topic: `Corte: Fresadora vs. Torno`,
+            prompt: `No grupo de fabricação por corte, como se diferenciam os movimentos da peça e da ferramenta na fresadora e no torno?`,
+            options: [
+              `Na fresadora ambos giram em sentidos opostos; no torno ambos permanecem imóveis.`,
+              `Na fresadora o material fica fixo e a ferramenta gira (rasgos, chanfros, dentes); no torno a ferramenta fica fixa e a peça cilíndrica ou cônica gira.`,
+              `O torno só realiza operações manuais de serrar e limar.`,
+              `A fresadora pertence ao grupo de junção por parafusamento.`
+            ],
+            correct: 1,
+            explanation: `Na fresadora o material fica fixo enquanto a ferramenta giratória corta; no torno a ferramenta fica fixa e a peça (cilíndrica ou cônica) gira. Além delas, plaina/modeladora, retificadora, furadeira, torno CNC e operações manuais (limar, serrar) compõem o corte.`
+          },
+          {
+            id: `m5q6`,
+            topic: `Processos de Junção`,
+            prompt: `Para unir duas ou mais peças na etapa final de montagem (como fixar um gancho a um suporte), quais técnicas pertencem à família da junção?`,
+            options: [
+              `Fundição, sinterização, laminação e trefilação.`,
+              `Soldagem (ex.: solda forte com maçarico, vareta e óculos de proteção), rebitagem, colagem e parafusamento.`,
+              `Fresamento, torneamento, estampagem e curvamento.`,
+              `Polimento abrasivo com areia fina e forja a frio.`
+            ],
+            correct: 1,
+            explanation: `O processo de fabricação por junção une uma ou mais peças por meio de solda (sempre com proteção ocular adequada), rebite, colagem ou parafusamento.`
+          }
+        ]
+      }
+    ];
+
+    const TOTAL_QUESTIONS = MODULES.reduce(function(acc, mod) {
+      return acc + mod.questions.length;
+    }, 0);
+
+    let appState = {
+      activeModuleId: 1,
+      viewMode: `single`,
+      filterMode: `all`,
+      answers: {},
+      openAids: {}
+    };
+
+    function getModuleStats(mod) {
+      let answered = 0;
+      let correct = 0;
+      let wrong = 0;
+      for (let i = 0; i < mod.questions.length; i++) {
+        const q = mod.questions[i];
+        if (Object.prototype.hasOwnProperty.call(appState.answers, q.id)) {
+          answered++;
+          if (appState.answers[q.id] === q.correct) {
+            correct++;
+          } else {
+            wrong++;
+          }
+        }
+      }
+      const total = mod.questions.length;
+      const pct = answered > 0 ? Math.round((correct / answered) * 100) : 0;
+      const completionPct = Math.round((answered / total) * 100);
+      return {
+        total: total,
+        answered: answered,
+        correct: correct,
+        wrong: wrong,
+        pct: pct,
+        completionPct: completionPct,
+        isComplete: answered === total
+      };
+    }
+
+    function getGlobalStats() {
+      let answered = 0;
+      let correct = 0;
+      let wrong = 0;
+      let completedModules = 0;
+      for (let i = 0; i < MODULES.length; i++) {
+        const st = getModuleStats(MODULES[i]);
+        answered += st.answered;
+        correct += st.correct;
+        wrong += st.wrong;
+        if (st.isComplete) completedModules++;
+      }
+      const accuracy = answered > 0 ? Math.round((correct / answered) * 100) : 0;
+      return {
+        total: TOTAL_QUESTIONS,
+        answered: answered,
+        correct: correct,
+        wrong: wrong,
+        accuracy: accuracy,
+        completedModules: completedModules
+      };
+    }
+
+    async function persistState() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+        try {
+          await window.notebookAppApi.setAppState(appState);
+        } catch (err) {
+          // Ignore persistence error silently in local fallback
+        }
+      }
+    }
+
+    function updateStatusMessage(text) {
+      const el = document.getElementById(`global-status-msg`);
+      if (el) el.textContent = text;
+    }
+
+    function setViewMode(mode) {
+      appState.viewMode = mode === `all` ? `all` : `single`;
+      renderAll();
+      persistState();
+    }
+
+    function setFilterMode(mode) {
+      if (mode === `pending` || mode === `wrong`) {
+        appState.filterMode = mode;
+      } else {
+        appState.filterMode = `all`;
+      }
+      renderAll();
+      persistState();
+    }
+
+    function selectModule(modId) {
+      appState.activeModuleId = modId;
+      if (appState.viewMode === `all`) {
+        const target = document.getElementById(`module-section-${modId}`);
+        if (target) {
+          target.scrollIntoView({ behavior: `smooth`, block: `start` });
+        }
+      }
+      renderAll();
+      persistState();
+    }
+
+    function jumpToModule(modId) {
+      appState.activeModuleId = modId;
+      appState.viewMode = `single`;
+      renderAll();
+      persistState();
+      const ws = document.getElementById(`quiz-workspace`);
+      if (ws) {
+        ws.scrollIntoView({ behavior: `smooth`, block: `start` });
+      }
+    }
+
+    function toggleAid(modId) {
+      appState.openAids[modId] = !appState.openAids[modId];
+      renderWorkspace();
+      persistState();
+    }
+
+    function answerQuestion(questionId, optionIndex) {
+      if (Object.prototype.hasOwnProperty.call(appState.answers, questionId)) {
+        return;
+      }
+      appState.answers[questionId] = optionIndex;
+
+      let targetQ = null;
+      for (let i = 0; i < MODULES.length; i++) {
+        for (let j = 0; j < MODULES[i].questions.length; j++) {
+          if (MODULES[i].questions[j].id === questionId) {
+            targetQ = MODULES[i].questions[j];
+            break;
+          }
+        }
+      }
+
+      if (targetQ) {
+        if (optionIndex === targetQ.correct) {
+          updateStatusMessage(`Questão registrada: resposta correta (${targetQ.topic}).`);
+        } else {
+          updateStatusMessage(`Questão registrada: confira a explicação de ${targetQ.topic}.`);
+        }
+      }
+
+      renderAll();
+      persistState();
+    }
+
+    function retryWrongInModule(modId) {
+      const mod = MODULES.find(function(m) { return m.id === modId; });
+      if (!mod) return;
+      let cleared = 0;
+      for (let i = 0; i < mod.questions.length; i++) {
+        const q = mod.questions[i];
+        if (Object.prototype.hasOwnProperty.call(appState.answers, q.id) && appState.answers[q.id] !== q.correct) {
+          delete appState.answers[q.id];
+          cleared++;
+        }
+      }
+      updateStatusMessage(cleared > 0
+        ? `${cleared} questão(ões) errada(s) liberada(s) para nova tentativa no Módulo 0${modId}.`
+        : `Não há erros para refazer neste módulo.`);
+      renderAll();
+      persistState();
+    }
+
+    function handleResetModule(modId, btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.classList.add(`btn--danger-armed`);
+        btn.textContent = `Confirmar reinício`;
+        setTimeout(function() {
+          if (btn && btn.dataset.armed === `true`) {
+            btn.dataset.armed = `false`;
+            btn.classList.remove(`btn--danger-armed`);
+            btn.textContent = `Refazer módulo`;
+          }
+        }, 4000);
+        return;
+      }
+      const mod = MODULES.find(function(m) { return m.id === modId; });
+      if (mod) {
+        for (let i = 0; i < mod.questions.length; i++) {
+          delete appState.answers[mod.questions[i].id];
+        }
+      }
+      updateStatusMessage(`Módulo 0${modId} reiniciado com sucesso.`);
+      renderAll();
+      persistState();
+    }
+
+    function handleResetAll(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.classList.add(`btn--danger-armed`);
+        btn.textContent = `Clique para confirmar`;
+        setTimeout(function() {
+          if (btn && btn.dataset.armed === `true`) {
+            btn.dataset.armed = `false`;
+            btn.classList.remove(`btn--danger-armed`);
+            btn.textContent = `Reiniciar tudo`;
+          }
+        }, 4000);
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.classList.remove(`btn--danger-armed`);
+      btn.textContent = `Reiniciar tudo`;
+      appState.answers = {};
+      appState.filterMode = `all`;
+      updateStatusMessage(`Todos os 5 questionários foram reiniciados.`);
+      renderAll();
+      persistState();
+    }
+
+    function exportReport() {
+      const global = getGlobalStats();
+      const lines = [
+        `UNIVERSO DA MECÂNICA — RELATÓRIO DE QUESTIONÁRIOS`,
+        `=================================================`,
+        `Total respondido: ${global.answered} / ${global.total}`,
+        `Total de acertos: ${global.correct} (${global.accuracy}%)`,
+        `Módulos concluídos: ${global.completedModules} / 5`,
+        ``
+      ];
+
+      for (let i = 0; i < MODULES.length; i++) {
+        const mod = MODULES[i];
+        const st = getModuleStats(mod);
+        lines.push(`${mod.title}`);
+        lines.push(`  Respondidas: ${st.answered}/${st.total} | Acertos: ${st.correct} | Taxa: ${st.pct}%`);
+        for (let j = 0; j < mod.questions.length; j++) {
+          const q = mod.questions[j];
+          const hasAns = Object.prototype.hasOwnProperty.call(appState.answers, q.id);
+          const ansIdx = appState.answers[q.id];
+          const status = !hasAns ? `Pendente` : (ansIdx === q.correct ? `Correta (${LETTERS[ansIdx]})` : `Incorreta (Marcada ${LETTERS[ansIdx]} | Correta ${LETTERS[q.correct]})`);
+          lines.push(`  - Q${mod.id}.${j + 1} [${q.topic}]: ${status}`);
+        }
+        lines.push(``);
+      }
+
+      const content = lines.join(`\n`);
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: content,
+          contentType: `text/plain`,
+          encoding: `UTF-8`,
+          filename: `universo-da-mecanica-relatorio.txt`
+        });
+        updateStatusMessage(`Relatório exportado em formato TXT.`);
+      } else {
+        updateStatusMessage(`Exportação disponível apenas no ambiente do caderno.`);
+      }
+    }
+
+    function renderHeaderControls() {
+      const singleBtn = document.getElementById(`view-single-btn`);
+      const allBtn = document.getElementById(`view-all-btn`);
+      if (singleBtn) singleBtn.classList.toggle(`is-active`, appState.viewMode === `single`);
+      if (allBtn) allBtn.classList.toggle(`is-active`, appState.viewMode === `all`);
+
+      const fAll = document.getElementById(`filter-all-btn`);
+      const fPend = document.getElementById(`filter-pending-btn`);
+      const fWrong = document.getElementById(`filter-wrong-btn`);
+      if (fAll) fAll.classList.toggle(`is-active`, appState.filterMode === `all`);
+      if (fPend) fPend.classList.toggle(`is-active`, appState.filterMode === `pending`);
+      if (fWrong) fWrong.classList.toggle(`is-active`, appState.filterMode === `wrong`);
+
+      const global = getGlobalStats();
+      const ansEl = document.getElementById(`global-answered`);
+      const accEl = document.getElementById(`global-accuracy`);
+      const modEl = document.getElementById(`global-modules`);
+      if (ansEl) ansEl.textContent = `${global.answered} / ${global.total}`;
+      if (accEl) accEl.textContent = `${global.accuracy}%`;
+      if (modEl) modEl.textContent = `${global.completedModules} / 5`;
+
+      if (fAll) fAll.textContent = `Todas (${global.total})`;
+      if (fPend) fPend.textContent = `Pendentes (${global.total - global.answered})`;
+      if (fWrong) fWrong.textContent = `Erradas (${global.wrong})`;
+
+      const segWrap = document.getElementById(`global-segments`);
+      if (segWrap) {
+        let html = ``;
+        for (let i = 0; i < MODULES.length; i++) {
+          const st = getModuleStats(MODULES[i]);
+          const cls = st.isComplete ? `progress-seg__fill progress-seg__fill--done` : `progress-seg__fill`;
+          html += `<div class="progress-seg" title="Módulo 0${MODULES[i].id}: ${st.answered}/${st.total}"><div class="${cls}" style="width: ${st.completionPct}%"></div></div>`;
+        }
+        segWrap.innerHTML = html;
+      }
+    }
+
+    function renderModuleNav() {
+      const nav = document.getElementById(`module-nav`);
+      if (!nav) return;
+      let html = ``;
+      for (let i = 0; i < MODULES.length; i++) {
+        const mod = MODULES[i];
+        const st = getModuleStats(mod);
+        const isActive = appState.viewMode === `single` && appState.activeModuleId === mod.id;
+        const badgeCls = st.isComplete ? `mod-tab__badge mod-tab__badge--done` : `mod-tab__badge`;
+        const badgeTxt = st.isComplete ? `${st.correct}/${st.total} · ${st.pct}%` : `${st.answered}/${st.total}`;
+        html += `
+          <button type="button" class="mod-tab ${isActive ? `is-active` : ``}" onclick="selectModule(${mod.id})" aria-pressed="${isActive ? `true` : `false`}">
+            <div class="mod-tab__top">
+              <span class="mod-tab__num">Módulo 0${mod.id}</span>
+              <span class="${badgeCls}">${badgeTxt}</span>
+            </div>
+            <span class="mod-tab__title">${mod.shortTitle}</span>
+            <span class="mod-tab__sub">${getModuleShortTheme(mod.id)}</span>
+          </button>
+        `;
+      }
+      nav.innerHTML = html;
+    }
+
+    function getModuleShortTheme(modId) {
+      if (modId === 1) return `Pedra, cobre, bronze, ferro e aço`;
+      if (modId === 2) return `Alavanca, plano inclinado, cunha e roda`;
+      if (modId === 3) return `Polias, engrenagens, biela e came`;
+      if (modId === 4) return `Energia, vapor (CV) e Whitworth`;
+      return `Moldagem, conformação, corte e junção`;
+    }
+
+    function filterQuestions(questions) {
+      if (appState.filterMode === `pending`) {
+        return questions.filter(function(q) {
+          return !Object.prototype.hasOwnProperty.call(appState.answers, q.id);
+        });
+      }
+      if (appState.filterMode === `wrong`) {
+        return questions.filter(function(q) {
+          return Object.prototype.hasOwnProperty.call(appState.answers, q.id) && appState.answers[q.id] !== q.correct;
+        });
+      }
+      return questions;
+    }
+
+    function renderWorkspace() {
+      const ws = document.getElementById(`quiz-workspace`);
+      if (!ws) return;
+
+      const listToShow = appState.viewMode === `all`
+        ? MODULES
+        : MODULES.filter(function(m) { return m.id === appState.activeModuleId; });
+
+      let html = ``;
+      for (let i = 0; i < listToShow.length; i++) {
+        const mod = listToShow[i];
+        const st = getModuleStats(mod);
+        const aidOpen = Boolean(appState.openAids[mod.id]);
+        const filtered = filterQuestions(mod.questions);
+
+        let questionsHtml = ``;
+        if (filtered.length === 0) {
+          const emptyMsg = appState.filterMode === `pending`
+            ? `Todas as 6 questões deste módulo já foram respondidas.`
+            : `Nenhuma questão errada encontrada neste módulo.`;
+          questionsHtml = `
+            <div class="empty-state">
+              <p style="margin: 0; font-weight: 600;">${emptyMsg}</p>
+              <button type="button" class="btn btn--sm btn--primary" onclick="setFilterMode('all')">Mostrar todas as questões</button>
+            </div>
+          `;
+        } else {
+          for (let qIdx = 0; qIdx < mod.questions.length; qIdx++) {
+            const q = mod.questions[qIdx];
+            const visible = filtered.some(function(item) { return item.id === q.id; });
+            if (!visible) continue;
+
+            const isAnswered = Object.prototype.hasOwnProperty.call(appState.answers, q.id);
+            const selectedIdx = appState.answers[q.id];
+            const isCorrect = isAnswered && selectedIdx === q.correct;
+
+            let statusTag = `<span class="tag tag--pending">Pendente</span>`;
+            if (isAnswered) {
+              statusTag = isCorrect
+                ? `<span class="tag tag--correct">Correta</span>`
+                : `<span class="tag tag--wrong">Revisar</span>`;
+            }
+
+            let optsHtml = ``;
+            for (let o = 0; o < q.options.length; o++) {
+              let btnCls = `opt-btn`;
+              let markTxt = ``;
+              if (isAnswered) {
+                if (o === q.correct) {
+                  btnCls += ` opt-btn--correct`;
+                  markTxt = `Correta`;
+                } else if (o === selectedIdx) {
+                  btnCls += ` opt-btn--wrong`;
+                  markTxt = `Sua escolha`;
+                } else {
+                  btnCls += ` opt-btn--dimmed`;
+                }
+              }
+              optsHtml += `
+                <button type="button" class="${btnCls}" ${isAnswered ? `disabled` : ``} onclick="answerQuestion('${q.id}', ${o})">
+                  <span class="opt-letter">${LETTERS[o]}</span>
+                  <span>${q.options[o]}</span>
+                  <span class="opt-mark">${markTxt}</span>
+                </button>
+              `;
+            }
+
+            let feedbackHtml = ``;
+            if (isAnswered) {
+              const fbCls = isCorrect ? `feedback-box feedback-box--correct` : `feedback-box feedback-box--wrong`;
+              const fbHead = isCorrect
+                ? `Correto · Alternativa ${LETTERS[q.correct]}`
+                : `Resposta incorreta · Gabarito: Alternativa ${LETTERS[q.correct]}`;
+              feedbackHtml = `
+                <div class="${fbCls}" role="status">
+                  <span class="feedback-box__head">${fbHead}</span>
+                  <p class="feedback-box__body">${q.explanation}</p>
+                </div>
+              `;
+            }
+
+            questionsHtml += `
+              <article class="q-card" id="card-${q.id}">
+                <div class="q-card__meta">
+                  <div class="q-card__tags">
+                    <span class="tag tag--num">Q${mod.id}.${qIdx + 1}</span>
+                    <span class="tag">${q.topic}</span>
+                  </div>
+                  ${statusTag}
+                </div>
+                <p class="q-card__prompt">${q.prompt}</p>
+                <div class="options-grid" role="group" aria-label="Alternativas da questão ${mod.id}.${qIdx + 1}">
+                  ${optsHtml}
+                </div>
+                ${feedbackHtml}
+              </article>
+            `;
+          }
+        }
+
+        let verdictHtml = ``;
+        if (st.isComplete) {
+          const verdictText = st.pct >= 80
+            ? `Excelente domínio do Módulo 0${mod.id}!`
+            : st.pct >= 50
+              ? `Bom aproveitamento. Vale revisar os conceitos das questões erradas.`
+              : `Recomendamos abrir o resumo visual e refazer este módulo.`;
+          verdictHtml = `
+            <div class="verdict-banner">
+              <div class="verdict-banner__text">
+                <h3 class="verdict-banner__title">Módulo 0${mod.id} concluído: ${st.correct} de ${st.total} acertos (${st.pct}%)</h3>
+                <span>${verdictText}</span>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: var(--space-sm);">
+                ${st.wrong > 0 ? `<button type="button" class="btn btn--sm" onclick="retryWrongInModule(${mod.id})">Refazer erros (${st.wrong})</button>` : ``}
+                ${mod.id < 5 && appState.viewMode === `single` ? `<button type="button" class="btn btn--sm btn--blue" onclick="jumpToModule(${mod.id + 1})">Ir para Módulo 0${mod.id + 1} →</button>` : ``}
+              </div>
+            </div>
+          `;
+        }
+
+        const prevBtn = appState.viewMode === `single` && mod.id > 1
+          ? `<button type="button" class="btn btn--sm" onclick="jumpToModule(${mod.id - 1})">← Módulo 0${mod.id - 1}</button>`
+          : `<span></span>`;
+
+        const nextBtn = appState.viewMode === `single` && mod.id < 5
+          ? `<button type="button" class="btn btn--sm btn--primary" onclick="jumpToModule(${mod.id + 1})">Próximo: Módulo 0${mod.id + 1} →</button>`
+          : ``;
+
+        let aidPointsHtml = ``;
+        for (let p = 0; p < mod.aidPoints.length; p++) {
+          aidPointsHtml += `<li>${mod.aidPoints[p]}</li>`;
+        }
+
+        html += `
+          <section class="module-section" id="module-section-${mod.id}" data-accent="${mod.accent}">
+            <div class="module-head">
+              <div>
+                <span class="kicker">${mod.kicker}</span>
+                <h2 class="module-title">${mod.title}</h2>
+                <p class="module-desc">${mod.subtitle}</p>
+              </div>
+              <div class="module-actions">
+                <span class="tag">${st.answered}/${st.total} respondidas · ${st.correct} acertos</span>
+                <button type="button" class="btn btn--sm" onclick="toggleAid(${mod.id})" aria-expanded="${aidOpen ? `true` : `false`}">
+                  ${aidOpen ? `Ocultar resumo visual` : `Resumo visual do módulo`}
+                </button>
+                <button type="button" class="btn btn--sm" onclick="handleResetModule(${mod.id}, this)">Refazer módulo</button>
+              </div>
+            </div>
+
+            <div class="aid-panel" ${aidOpen ? `` : `hidden`}>
+              <div class="aid-svg-wrap">${mod.aidSvg}</div>
+              <div>
+                <span class="control-label" style="display: block; margin-bottom: var(--space-sm);">Pontos-chave da Teleaula 0${mod.id}</span>
+                <ul class="aid-points">${aidPointsHtml}</ul>
+              </div>
+            </div>
+
+            <div class="questions-list">
+              ${questionsHtml}
+            </div>
+
+            ${verdictHtml}
+
+            <div class="module-footer">
+              ${prevBtn}
+              <div style="display: flex; flex-wrap: wrap; gap: var(--space-sm);">
+                ${st.wrong > 0 && !st.isComplete ? `<button type="button" class="btn btn--sm" onclick="retryWrongInModule(${mod.id})">Refazer erros (${st.wrong})</button>` : ``}
+                ${nextBtn}
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      ws.innerHTML = html;
+    }
+
+    function renderSummarySection() {
+      const chartContainer = document.getElementById(`module-chart-container`);
+      const tableBody = document.getElementById(`summary-table-body`);
+
+      if (chartContainer) {
+        const w = 480;
+        const h = 230;
+        const padLeft = 42;
+        const padBottom = 38;
+        const padTop = 24;
+        const plotW = w - padLeft - 16;
+        const plotH = h - padTop - padBottom;
+        const barW = 48;
+        const step = plotW / MODULES.length;
+
+        let gridLines = ``;
+        const ticks = [0, 25, 50, 75, 100];
+        for (let t = 0; t < ticks.length; t++) {
+          const val = ticks[t];
+          const y = padTop + plotH - (val / 100) * plotH;
+          const stroke = val === 0 ? `var(--outline)` : `var(--outline-variant)`;
+          const strokeW = val === 0 ? 2 : 1;
+          gridLines += `<line x1="${padLeft}" y1="${y}" x2="${w - 12}" y2="${y}" stroke="${stroke}" stroke-width="${strokeW}"/>`;
+          gridLines += `<text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface-variant)">${val}%</text>`;
+        }
+
+        let bars = ``;
+        for (let i = 0; i < MODULES.length; i++) {
+          const mod = MODULES[i];
+          const st = getModuleStats(mod);
+          const barH = Math.max(st.answered > 0 ? 4 : 0, (st.pct / 100) * plotH);
+          const x = padLeft + i * step + (step - barW) / 2;
+          const y = padTop + plotH - barH;
+          const labelTxt = st.answered > 0 ? `${st.pct}%` : `--`;
+          bars += `
+            <rect x="${x}" y="${padTop}" width="${barW}" height="${plotH}" fill="var(--background)" stroke="var(--outline-variant)" stroke-width="1"/>
+            <rect x="${x}" y="${y}" width="${barW}" height="${barH}" fill="${mod.colorToken}" stroke="var(--outline)" stroke-width="2"/>
+            <text x="${x + barW / 2}" y="${Math.max(14, y - 6)}" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">${labelTxt}</text>
+            <text x="${x + barW / 2}" y="${padTop + plotH + 16}" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" fill="var(--on-surface)">M0${mod.id}</text>
+            <text x="${x + barW / 2}" y="${padTop + plotH + 29}" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" fill="var(--on-surface-variant)">${mod.shortTitle}</text>
+          `;
+        }
+
+        chartContainer.innerHTML = `
+          <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Gráfico de barras comparando a taxa de acerto percentual nos 5 módulos">
+            ${gridLines}
+            <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${padTop + plotH}" stroke="var(--outline)" stroke-width="2"/>
+            ${bars}
+          </svg>
+        `;
+      }
+
+      if (tableBody) {
+        let rowsHtml = ``;
+        for (let i = 0; i < MODULES.length; i++) {
+          const mod = MODULES[i];
+          const st = getModuleStats(mod);
+          rowsHtml += `
+            <tr>
+              <td><strong>Módulo 0${mod.id}</strong></td>
+              <td>${mod.shortTitle}</td>
+              <td class="num">${st.answered}/${st.total}</td>
+              <td class="num">${st.correct}</td>
+              <td class="num">${st.answered > 0 ? `${st.pct}%` : `--`}</td>
+              <td><button type="button" class="btn btn--sm" onclick="jumpToModule(${mod.id})">Abrir</button></td>
+            </tr>
+          `;
+        }
+        tableBody.innerHTML = rowsHtml;
+      }
+    }
+
+    function renderAll() {
+      renderHeaderControls();
+      renderModuleNav();
+      renderWorkspace();
+      renderSummarySection();
+    }
+
+    async function initApp() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            if (typeof saved.activeModuleId === `number` && saved.activeModuleId >= 1 && saved.activeModuleId <= 5) {
+              appState.activeModuleId = saved.activeModuleId;
+            }
+            if (saved.viewMode === `all` || saved.viewMode === `single`) {
+              appState.viewMode = saved.viewMode;
+            }
+            if (saved.filterMode === `all` || saved.filterMode === `pending` || saved.filterMode === `wrong`) {
+              appState.filterMode = saved.filterMode;
+            }
+            if (saved.answers && typeof saved.answers === `object`) {
+              appState.answers = saved.answers;
+            }
+            if (saved.openAids && typeof saved.openAids === `object`) {
+              appState.openAids = saved.openAids;
+            }
+          }
+        } catch (err) {
+          // Proceed with fresh default state
+        }
+      }
+
+      renderAll();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>
