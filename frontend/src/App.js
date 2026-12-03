@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import quizzes from "./content/d800";
 import gl250Quizzes from "./content/gl250";
 import universeQuizzes from "./content/universo-mecanica";
@@ -12,7 +12,7 @@ import { apiUrl } from "./api";
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [isCheckingSession, setIsCheckingSession] = useState(false);
   const [started, setStarted] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -21,26 +21,6 @@ export default function App() {
   const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const quizQuestions = selectedQuiz?.questions || [];
-
-  useEffect(() => {
-    let active = true;
-    fetch(apiUrl("/api/auth/session"), { credentials: "include" })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        const data = await response.json();
-        return data.user;
-      })
-      .catch(() => null)
-      .then((user) => {
-        if (!active) return;
-        setCurrentUser(user);
-        setScreen(user ? "home" : "auth");
-        setIsCheckingSession(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const selectOption = (optionIndex) => {
     setAnswers((previousAnswers) => ({

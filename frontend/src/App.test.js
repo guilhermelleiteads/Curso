@@ -13,12 +13,24 @@ function apiResponse(status, data = {}) {
 }
 
 beforeEach(() => {
-  global.fetch = jest.fn((url) => {
-    if (url === '/api/auth/session') return apiResponse(200, { user: existingUser });
+  global.fetch = jest.fn((url, options = {}) => {
+    if (url === '/api/auth/login') {
+      const body = JSON.parse(options.body || '{}');
+      return body.email === existingUser.email && body.password === 'senha-segura'
+        ? apiResponse(200, { user: existingUser })
+        : apiResponse(401, { error: 'E-mail ou senha inválidos.' });
+    }
     if (url === '/api/auth/logout') return apiResponse(204);
     return apiResponse(500, { error: 'Erro inesperado no teste.' });
   });
 });
+
+async function enterPlatform() {
+  fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: existingUser.email } });
+  fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
+  fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
+  await screen.findByText(/olá, aluno/i);
+}
 
 test('rejects sign-in when the account does not exist', async () => {
   global.fetch.mockImplementation((url) =>
@@ -86,6 +98,7 @@ test('registers a profile through the API and enters the platform', async () => 
 
 test('renders the initial menu with course and questionnaires cards', async () => {
   render(<App />);
+  await enterPlatform();
   expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /acessar curso/i })).toHaveLength(2);
   expect(screen.getByRole('button', { name: /acessar introdução/i })).toBeInTheDocument();
@@ -97,7 +110,7 @@ test('renders the initial menu with course and questionnaires cards', async () =
 
 test('signs out and returns to the access page', async () => {
   render(<App />);
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await enterPlatform();
   fireEvent.click(screen.getByRole('button', { name: /^sair$/i }));
 
   expect(await screen.findByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
@@ -106,7 +119,7 @@ test('signs out and returns to the access page', async () => {
 
 test('opens the ROMI course menu from its card', async () => {
   render(<App />);
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await enterPlatform();
   fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[1]);
 
   expect(screen.getByRole('heading', { name: /curso centro de usinagem romi d800/i })).toBeInTheDocument();
@@ -114,7 +127,7 @@ test('opens the ROMI course menu from its card', async () => {
 
 test('opens the GL250 course and lists quizzes 1 to 9', async () => {
   render(<App />);
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await enterPlatform();
   fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[0]);
 
   expect(screen.getByRole('heading', { name: /curso centro de torneamento romi gl250/i })).toBeInTheDocument();
@@ -134,7 +147,7 @@ test('opens the GL250 course and lists quizzes 1 to 9', async () => {
 
 test('lists and opens D800 quizzes 4 to 7 and parameters', async () => {
   render(<App />);
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await enterPlatform();
   fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[1]);
 
   expect(screen.getByRole('heading', { name: /04 - compensação de raio/i })).toBeInTheDocument();
@@ -153,7 +166,7 @@ test('lists and opens D800 quizzes 4 to 7 and parameters', async () => {
 
 test('opens the mechanics introduction as a five-module course', async () => {
   render(<App />);
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await enterPlatform();
   fireEvent.click(screen.getByRole('button', { name: /acessar introdução/i }));
 
   expect(screen.getByRole('heading', { name: /introdução - universo da mecânica/i })).toBeInTheDocument();
@@ -169,7 +182,7 @@ test('opens the mechanics introduction as a five-module course', async () => {
 
 test('shows the matching video in every mechanics lesson', async () => {
   render(<App />);
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await enterPlatform();
   fireEvent.click(screen.getByRole('button', { name: /acessar introdução/i }));
 
   universeQuizzes.forEach((quiz, index) => {
