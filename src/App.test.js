@@ -1,29 +1,63 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import universeQuizzes from './content/universo-mecanica';
 
+const existingUser = { id: 1, name: 'Aluno', email: 'aluno@example.com' };
+
+function apiResponse(status, data = {}) {
+  return Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => data,
+  });
+}
+
 beforeEach(() => {
-  localStorage.setItem('quiz-platform-user', JSON.stringify({ name: 'Aluno', email: 'aluno@example.com' }));
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/auth/session') return apiResponse(200, { user: existingUser });
+    if (url === '/api/auth/logout') return apiResponse(204);
+    return apiResponse(500, { error: 'Erro inesperado no teste.' });
+  });
 });
 
-test('requires sign-in before opening the platform', () => {
-  localStorage.removeItem('quiz-platform-user');
+test('rejects sign-in when the account does not exist', async () => {
+  global.fetch.mockImplementation((url) =>
+    url === '/api/auth/session'
+      ? apiResponse(401)
+      : apiResponse(401, { error: 'E-mail ou senha inválidos.' })
+  );
   render(<App />);
 
-  expect(screen.getByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: /centro de aprendizagem/i })).not.toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: 'aluno@example.com' } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
 
-  expect(screen.getByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
-  expect(localStorage.getItem('quiz-platform-user')).not.toContain('senha-segura');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/e-mail ou senha inválidos/i);
+  expect(global.fetch).toHaveBeenLastCalledWith('/api/auth/login', expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({ email: 'aluno@example.com', password: 'senha-segura' }),
+  }));
 });
 
-test('creates a local profile and enters the platform', () => {
-  localStorage.removeItem('quiz-platform-user');
+test('registers a profile through the API and enters the platform', async () => {
+  const registeredUser = { id: 2, name: 'Maria Silva', email: 'maria@example.com' };
+  global.fetch.mockImplementation((url, options = {}) => {
+    if (url === '/api/auth/session') return apiResponse(401);
+    if (url === '/api/auth/register') return apiResponse(201, { user: registeredUser });
+    if (url === '/api/auth/logout') return apiResponse(204);
+    if (url === '/api/auth/login') {
+      const body = JSON.parse(options.body);
+      return body.password === 'senha-segura'
+        ? apiResponse(200, { user: registeredUser })
+        : apiResponse(401, { error: 'E-mail ou senha inválidos.' });
+    }
+    return apiResponse(404);
+  });
   render(<App />);
+  await screen.findByRole('heading', { name: /entre na plataforma/i });
 
   fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
   fireEvent.change(screen.getByLabelText(/nome completo/i), { target: { value: 'Maria Silva' } });
@@ -32,13 +66,27 @@ test('creates a local profile and enters the platform', () => {
   fireEvent.change(screen.getByLabelText(/confirme a senha/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /criar cadastro/i }));
 
-  expect(screen.getByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
-  expect(screen.getByText(/olá, maria silva/i)).toBeInTheDocument();
+  expect(await screen.findByText(/olá, maria silva/i)).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledWith('/api/auth/register', expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({ name: 'Maria Silva', email: 'maria@example.com', password: 'senha-segura' }),
+  }));
+
+  fireEvent.click(screen.getByRole('button', { name: /^sair$/i }));
+  await waitFor(() => expect(screen.getByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument());
+  fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: 'maria@example.com' } });
+  fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-errada' } });
+  fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/e-mail ou senha inválidos/i);
+
+  fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
+  fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
+  await waitFor(() => expect(screen.getByText(/olá, maria silva/i)).toBeInTheDocument());
 });
 
-test('renders the initial menu with course and questionnaires cards', () => {
+test('renders the initial menu with course and questionnaires cards', async () => {
   render(<App />);
-  expect(screen.getByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /acessar curso/i })).toHaveLength(2);
   expect(screen.getByRole('button', { name: /acessar introdução/i })).toBeInTheDocument();
   expect(screen.getByRole('img', { name: /evolução da mecânica/i })).toHaveAttribute(
@@ -47,23 +95,26 @@ test('renders the initial menu with course and questionnaires cards', () => {
   );
 });
 
-test('signs out and returns to the access page', () => {
+test('signs out and returns to the access page', async () => {
   render(<App />);
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
   fireEvent.click(screen.getByRole('button', { name: /^sair$/i }));
 
-  expect(screen.getByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
-  expect(localStorage.getItem('quiz-platform-user')).toBeNull();
+  expect(await screen.findByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST' }));
 });
 
-test('opens the ROMI course menu from its card', () => {
+test('opens the ROMI course menu from its card', async () => {
   render(<App />);
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
   fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[1]);
 
   expect(screen.getByRole('heading', { name: /curso centro de usinagem romi d800/i })).toBeInTheDocument();
 });
 
-test('opens the GL250 course and lists quizzes 1 to 9', () => {
+test('opens the GL250 course and lists quizzes 1 to 9', async () => {
   render(<App />);
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
   fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[0]);
 
   expect(screen.getByRole('heading', { name: /curso centro de torneamento romi gl250/i })).toBeInTheDocument();
@@ -81,8 +132,9 @@ test('opens the GL250 course and lists quizzes 1 to 9', () => {
   expect(screen.getByText(/no sistema de coordenadas da linha gl/i)).toBeInTheDocument();
 });
 
-test('lists and opens D800 quizzes 4 to 7 and parameters', () => {
+test('lists and opens D800 quizzes 4 to 7 and parameters', async () => {
   render(<App />);
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
   fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[1]);
 
   expect(screen.getByRole('heading', { name: /04 - compensação de raio/i })).toBeInTheDocument();
@@ -99,8 +151,9 @@ test('lists and opens D800 quizzes 4 to 7 and parameters', () => {
   );
 });
 
-test('opens the mechanics introduction as a five-module course', () => {
+test('opens the mechanics introduction as a five-module course', async () => {
   render(<App />);
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
   fireEvent.click(screen.getByRole('button', { name: /acessar introdução/i }));
 
   expect(screen.getByRole('heading', { name: /introdução - universo da mecânica/i })).toBeInTheDocument();
@@ -114,8 +167,9 @@ test('opens the mechanics introduction as a five-module course', () => {
   expect(screen.getByText(/na idade da pedra, como o homem primitivo fazia/i)).toBeInTheDocument();
 });
 
-test('shows the matching video in every mechanics lesson', () => {
+test('shows the matching video in every mechanics lesson', async () => {
   render(<App />);
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
   fireEvent.click(screen.getByRole('button', { name: /acessar introdução/i }));
 
   universeQuizzes.forEach((quiz, index) => {

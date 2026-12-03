@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import quizzes from "./content/d800";
 import gl250Quizzes from "./content/gl250";
 import universeQuizzes from "./content/universo-mecanica";
@@ -9,29 +9,37 @@ import ResultsPage from "./pages/ResultsPage";
 import HomePage from "./pages/HomePage";
 import AuthPage from "./pages/AuthPage";
 
-const SESSION_KEY = "quiz-platform-user";
-
-function readStoredUser() {
-  try {
-    const storedUser = JSON.parse(window.localStorage.getItem(SESSION_KEY));
-    return storedUser && typeof storedUser.email === "string" ? storedUser : null;
-  } catch {
-    return null;
-  }
-}
-
 export default function App() {
-  const [currentUser, setCurrentUser] = useState(readStoredUser);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [started, setStarted] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState({});
   const [finished, setFinished] = useState(false);
-  const [screen, setScreen] = useState(() =>
-    readStoredUser() ? "home" : "auth"
-  );
+  const [screen, setScreen] = useState("auth");
   const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const quizQuestions = selectedQuiz?.questions || [];
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session", { credentials: "include" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const data = await response.json();
+        return data.user;
+      })
+      .catch(() => null)
+      .then((user) => {
+        if (!active) return;
+        setCurrentUser(user);
+        setScreen(user ? "home" : "auth");
+        setIsCheckingSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const selectOption = (optionIndex) => {
     setAnswers((previousAnswers) => ({
@@ -83,22 +91,22 @@ export default function App() {
   const completeAccess = (user) => {
     setCurrentUser(user);
     setScreen("home");
+  };
+
+  const logout = async () => {
     try {
-      window.localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     } catch {
-      // Keep the current session active if browser storage is unavailable.
+      // Close the local view even if the API is temporarily unavailable.
+    } finally {
+    setCurrentUser(null);
+    setScreen("auth");
     }
   };
 
-  const logout = () => {
-    setCurrentUser(null);
-    setScreen("auth");
-    try {
-      window.localStorage.removeItem(SESSION_KEY);
-    } catch {
-      // The access screen still closes the in-memory session.
-    }
-  };
+  if (isCheckingSession) {
+    return <main className="access-loading" role="status">Verificando sessão...</main>;
+  }
 
   if (screen === "auth") {
     return <AuthPage onAuthenticated={completeAccess} />;

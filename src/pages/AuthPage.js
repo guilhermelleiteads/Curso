@@ -1,6 +1,18 @@
 import React, { useState } from "react";
 import "./AuthPage.css";
 
+async function requestAccess(endpoint, data) {
+  const response = await fetch(`/api/auth/${endpoint}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Não foi possível acessar a plataforma.");
+  return result.user;
+}
+
 export default function AuthPage({ onAuthenticated }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
@@ -8,6 +20,7 @@ export default function AuthPage({ onAuthenticated }) {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const isRegistering = mode === "register";
 
   const changeMode = (nextMode) => {
@@ -17,17 +30,28 @@ export default function AuthPage({ onAuthenticated }) {
     setConfirmation("");
   };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-    if (isRegistering && password !== confirmation) {
-      setError("As senhas não correspondem.");
-      return;
-    }
+    setError("");
+    setIsSubmitting(true);
 
-    onAuthenticated({
-      name: isRegistering ? name.trim() : email.split("@")[0],
-      email: email.trim().toLowerCase(),
-    });
+    try {
+      if (isRegistering) {
+        if (password !== confirmation) {
+          setError("As senhas não correspondem.");
+          return;
+        }
+        const user = await requestAccess("register", { name, email, password });
+        onAuthenticated(user);
+      } else {
+        const user = await requestAccess("login", { email, password });
+        onAuthenticated(user);
+      }
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -134,8 +158,8 @@ export default function AuthPage({ onAuthenticated }) {
                 {error}
               </p>
             )}
-            <button className="access-submit" type="submit">
-              {isRegistering ? "Criar cadastro" : "Entrar na plataforma"}
+            <button className="access-submit" disabled={isSubmitting} type="submit">
+              {isSubmitting ? "Aguarde..." : isRegistering ? "Criar cadastro" : "Entrar na plataforma"}
               <span aria-hidden="true">→</span>
             </button>
           </form>
