@@ -23,6 +23,7 @@ const gl250Quizzes = [
     description:
       "📖 Conteúdo: <br><br>• Cabeçalho do programa <br>• Funções G21, G90, G95 e G96 <br>• Ferramentas e bloco de segurança <br><br>• 📝 Atividade: 10 questões",
     questions: gl250Quiz2,
+    src: "https://www.youtube.com/embed/6_6ldLEoe2g",
   },
   {
     id: 3,
@@ -30,6 +31,7 @@ const gl250Quizzes = [
     description:
       "📖 Conteúdo: <br><br>• Códigos modais e não modais <br>• Movimentos G0 e G1 <br>• Interpolação circular G2 e G3 <br><br>• 📝 Atividade: 10 questões",
     questions: gl250Quiz3,
+    src: "https://www.youtube.com/embed/pi67VXxcPAQ",
   },
   {
     id: 4,
@@ -37,6 +39,7 @@ const gl250Quizzes = [
     description:
       "📖 Conteúdo: <br><br>• Compensação de raio <br>• Funções G40, G41 e G42 <br>• Quadrantes e sentido de usinagem <br><br>• 📝 Atividade: 8 questões",
     questions: gl250Quiz4,
+    src: "https://www.youtube.com/embed/XixLy4-esDQ",
   },
   {
     id: 5,
@@ -52,6 +55,7 @@ const gl250Quizzes = [
     description:
       "📖 Conteúdo: <br><br>• Ciclos de furação <br>• Quebra e descarga de cavacos <br>• Parâmetros e cancelamento com G80 <br><br>• 📝 Atividade: 10 questões",
     questions: gl250Quiz6,
+    src: "https://www.youtube.com/embed/wZoJelosqn0",
   },
   {
     id: 7,
