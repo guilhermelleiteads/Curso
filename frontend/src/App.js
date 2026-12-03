@@ -8,6 +8,7 @@ import QuizPage from "./pages/QuizPage";
 import ResultsPage from "./pages/ResultsPage";
 import HomePage from "./pages/HomePage";
 import AuthPage from "./pages/AuthPage";
+import { apiUrl } from "./api";
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -23,7 +24,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/session", { credentials: "include" })
+    fetch(apiUrl("/api/auth/session"), { credentials: "include" })
       .then(async (response) => {
         if (!response.ok) return null;
         const data = await response.json();
@@ -95,7 +96,7 @@ export default function App() {
 
   const logout = async () => {
     try {
-      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      await fetch(apiUrl("/api/auth/logout"), { method: "POST", credentials: "include" });
     } catch {
       // Close the local view even if the API is temporarily unavailable.
     } finally {

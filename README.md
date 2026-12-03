@@ -2,6 +2,12 @@
 
 Plataforma React com API Express e banco SQLite para contas de usuário.
 
+## Estrutura do projeto
+
+- `frontend/`: código React, arquivos públicos e build da interface.
+- `backend/`: API Express em `backend/server/`.
+- `banco/`: arquivos SQLite em `banco/data/`.
+
 ## Requisitos
 
 - Node.js 20 ou mais recente
@@ -20,7 +26,7 @@ Abra `http://localhost:3000`. O React encaminha as chamadas `/api` para a API na
 
 ## Persistência e autenticação
 
-O backend cria `data/platform.sqlite` automaticamente. A tabela `users` mantém nome, e-mail, hash de senha com salt e data de cadastro. A tabela `sessions` guarda sessões revogáveis; o navegador recebe apenas um cookie `HttpOnly`, `SameSite=Lax`. O arquivo do banco fica fora do Git.
+O backend cria `banco/data/platform.sqlite` automaticamente. A tabela `users` mantém nome, e-mail, hash de senha com salt e data de cadastro. A tabela `sessions` guarda sessões revogáveis; o navegador recebe apenas um cookie `HttpOnly`, `SameSite=Lax`. O arquivo do banco fica fora do Git.
 
 Para usar outro caminho para o banco, defina `DATABASE_PATH`. A API também aceita `PORT` para alterar a porta padrão `4000`.
 

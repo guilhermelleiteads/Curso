@@ -2,7 +2,9 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const express = require("express");
+const cors = require("cors");
 const Database = require("better-sqlite3");
+const { Pool } = require("pg");
 
 const SESSION_COOKIE = "quiz-platform-session";
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
@@ -32,24 +34,85 @@ function parseCookies(header = "") {
 }
 
 function setSessionCookie(response, token) {
+  const crossSite = process.env.NODE_ENV === "production";
   response.setHeader(
     "Set-Cookie",
-    `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}${process.env.NODE_ENV === "production" ? "; Secure" : ""}`
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=${crossSite ? "None" : "Lax"}; Path=/; Max-Age=${SESSION_MAX_AGE}${crossSite ? "; Secure" : ""}`
   );
 }
 
 function clearSessionCookie(response) {
+  const crossSite = process.env.NODE_ENV === "production";
   response.setHeader(
     "Set-Cookie",
-    `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${process.env.NODE_ENV === "production" ? "; Secure" : ""}`
+    `${SESSION_COOKIE}=; HttpOnly; SameSite=${crossSite ? "None" : "Lax"}; Path=/; Max-Age=0${crossSite ? "; Secure" : ""}`
   );
 }
 
-function createApp(options = {}) {
-  const databasePath = options.databasePath || process.env.DATABASE_PATH || path.join(__dirname, "..", "data", "platform.sqlite");
-  if (databasePath !== ":memory:") {
-    fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+function createDatabase(options) {
+  if (options.databaseUrl || process.env.DATABASE_URL) {
+    const pool = new Pool({
+      connectionString: options.databaseUrl || process.env.DATABASE_URL,
+      ssl: process.env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: false },
+    });
+
+    const prepare = (sql) => {
+      let index = 0;
+      const translated = sql.replace(/\?/g, () => `$${++index}`);
+      return {
+        async get(...parameters) {
+          const result = await pool.query(translated, parameters);
+          return result.rows[0];
+        },
+        async run(...parameters) {
+          const queryText = /\bINSERT\b/i.test(translated) && !/\bRETURNING\b/i.test(translated)
+            ? `${translated} RETURNING id`
+            : translated;
+          const result = await pool.query(queryText, parameters);
+          return {
+            rowCount: result.rowCount,
+            lastInsertRowid: result.rows[0]?.id,
+            changes: result.rowCount,
+          };
+        },
+        async all(...parameters) {
+          const result = await pool.query(translated, parameters);
+          return result.rows;
+        },
+      };
+    };
+
+    return {
+      pool,
+      prepare,
+      async initialize() {
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS users (
+            id BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            password_salt TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          );
+          CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique
+            ON users (LOWER(email));
+          CREATE TABLE IF NOT EXISTS sessions (
+            token_hash TEXT PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            expires_at BIGINT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS sessions_expiration ON sessions(expires_at);
+        `);
+      },
+      async close() {
+        await pool.end();
+      },
+    };
   }
+
+  const databasePath = options.databasePath || process.env.DATABASE_PATH || path.join(__dirname, "..", "..", "banco", "data", "platform.sqlite");
+  if (databasePath !== ":memory:") fs.mkdirSync(path.dirname(databasePath), { recursive: true });
   const database = new Database(databasePath);
   database.pragma("journal_mode = WAL");
   database.pragma("foreign_keys = ON");
@@ -70,22 +133,38 @@ function createApp(options = {}) {
     CREATE INDEX IF NOT EXISTS sessions_expiration ON sessions(expires_at);
   `);
 
+  database.initialize = async () => {};
+  return database;
+}
+
+function createApp(options = {}) {
+  const database = createDatabase(options);
+
   const app = express();
+  app.use(cors({
+    origin(origin, callback) {
+      const allowed = (process.env.FRONTEND_URL || "").split(",").map((value) => value.trim()).filter(Boolean);
+      if (!origin || allowed.length === 0 || allowed.includes(origin)) return callback(null, true);
+      return callback(new Error("Origem não autorizada pelo CORS."));
+    },
+    credentials: true,
+  }));
   app.use(express.json({ limit: "10kb" }));
 
-  function getUserFromRequest(request) {
+  async function getUserFromRequest(request) {
     const token = parseCookies(request.headers.cookie)[SESSION_COOKIE];
     if (!token) return null;
-    return database.prepare(`
+    const user = await database.prepare(`
       SELECT users.id, users.name, users.email
       FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?
-    `).get(hashToken(token), Date.now()) || null;
+    `).get(hashToken(token), Date.now());
+    return user || null;
   }
 
-  function createSession(response, userId) {
+  async function createSession(response, userId) {
     const token = crypto.randomBytes(32).toString("base64url");
-    database.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
+    await database.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
       .run(hashToken(token), userId, Date.now() + SESSION_MAX_AGE * 1000);
     setSessionCookie(response, token);
   }
@@ -101,10 +180,10 @@ function createApp(options = {}) {
     try {
       const salt = crypto.randomBytes(16).toString("hex");
       const passwordHash = await hashPassword(password, salt);
-      const result = database.prepare("INSERT INTO users (name, email, password_salt, password_hash) VALUES (?, ?, ?, ?)")
+      const result = await database.prepare("INSERT INTO users (name, email, password_salt, password_hash) VALUES (?, ?, ?, ?)")
         .run(name, email, salt, passwordHash);
       const user = { id: Number(result.lastInsertRowid), name, email };
-      createSession(response, user.id);
+      await createSession(response, user.id);
       return response.status(201).json({ user });
     } catch (error) {
       if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
@@ -117,7 +196,7 @@ function createApp(options = {}) {
   app.post("/api/auth/login", async (request, response) => {
     const email = typeof request.body.email === "string" ? request.body.email.trim().toLowerCase() : "";
     const password = typeof request.body.password === "string" ? request.body.password : "";
-    const account = database.prepare("SELECT id, name, email, password_salt, password_hash FROM users WHERE email = ?")
+    const account = await database.prepare("SELECT id, name, email, password_salt, password_hash FROM users WHERE email = ?")
       .get(email);
     if (!account || password.length > 256) {
       return response.status(401).json({ error: "E-mail ou senha inválidos." });
@@ -130,20 +209,20 @@ function createApp(options = {}) {
       return response.status(401).json({ error: "E-mail ou senha inválidos." });
     }
 
-    createSession(response, account.id);
+    await createSession(response, account.id);
     return response.json({ user: { id: account.id, name: account.name, email: account.email } });
   });
 
-  app.get("/api/auth/session", (request, response) => {
-    database.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
-    const user = getUserFromRequest(request);
+  app.get("/api/auth/session", async (request, response) => {
+    await database.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
+    const user = await getUserFromRequest(request);
     if (!user) return response.status(401).json({ error: "Sessão não encontrada." });
     return response.json({ user });
   });
 
-  app.post("/api/auth/logout", (request, response) => {
+  app.post("/api/auth/logout", async (request, response) => {
     const token = parseCookies(request.headers.cookie)[SESSION_COOKIE];
-    if (token) database.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
+    if (token) await database.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
     clearSessionCookie(response);
     return response.status(204).end();
   });
@@ -151,7 +230,7 @@ function createApp(options = {}) {
   app.get("/api/health", (request, response) => response.json({ status: "ok" }));
 
   if (process.env.NODE_ENV === "production") {
-    const buildPath = path.join(__dirname, "..", "build");
+    const buildPath = path.join(__dirname, "..", "..", "frontend", "build");
     app.use(express.static(buildPath));
     app.use((request, response, next) => {
       if (request.method !== "GET" || request.path.startsWith("/api/")) return next();
@@ -166,7 +245,12 @@ function createApp(options = {}) {
 if (require.main === module) {
   const app = createApp();
   const port = Number(process.env.PORT) || 4000;
-  app.listen(port, () => console.log(`API disponível em http://localhost:${port}`));
+  Promise.resolve(app.locals.database.initialize()).then(() => {
+    app.listen(port, () => console.log(`API disponível na porta ${port}`));
+  }).catch((error) => {
+    console.error("Não foi possível inicializar o banco:", error);
+    process.exit(1);
+  });
 }
 
 module.exports = { createApp };

@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import "./AuthPage.css";
+import { apiUrl } from "../api";
 
 async function requestAccess(endpoint, data) {
-  const response = await fetch(`/api/auth/${endpoint}`, {
+  const response = await fetch(apiUrl(`/api/auth/${endpoint}`), {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },

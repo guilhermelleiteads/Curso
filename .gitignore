@@ -25,6 +25,7 @@ yarn-error.log*
 
 # Dependências
 node_modules/
+frontend/node_modules/
 
 # Build
 build/
@@ -81,3 +82,6 @@ vite.config.timestamp-*
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
+
+# Banco SQLite gerado
+/banco/data/*.sqlite*
