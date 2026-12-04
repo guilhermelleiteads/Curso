@@ -2,6 +2,7 @@ services:
   - type: web
     name: centro-aprendizagem-api
     runtime: node
+    rootDir: backend
     buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /api/health
