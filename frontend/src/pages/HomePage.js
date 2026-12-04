@@ -8,7 +8,99 @@ export default function HomePage({
   onOpenGl250Course,
   onOpenQuestionnaires,
   onOpenUsers,
+  quizScores = {},
+  universeQuizzes = [],
+  gl250Quizzes = [],
+  d800Quizzes = [],
 }) {
+  const userKey = user?.id || user?.email || "anonymous";
+
+  const getCourseProgress = (courseTitle, courseQuizzes) => {
+    const scores = courseQuizzes
+      .map((quiz) => quizScores[`${userKey}:${courseTitle}:${quiz.id}`])
+      .filter(Boolean);
+
+    const completed = scores.length;
+    const total = courseQuizzes.length;
+    const percentage = total ? Math.round((completed / total) * 100) : 0;
+    const finalGrade =
+      completed === total && total
+        ? scores.reduce((sum, score) => sum + score.grade, 0) / total
+        : null;
+
+    return { completed, total, percentage, finalGrade };
+  };
+
+  const universeProgress = getCourseProgress(
+    "⚙️ Introdução - Universo da Mecânica",
+    universeQuizzes
+  );
+  const gl250Progress = getCourseProgress(
+    "⚙️ Curso Centro de Torneamento ROMI GL250",
+    gl250Quizzes
+  );
+  const d800Progress = getCourseProgress(
+    "🎓 Curso Centro de Usinagem ROMI D800",
+    d800Quizzes
+  );
+
+  const ProgressDetails = ({ progress }) => (
+    <div style={{ marginBottom: 16 }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          marginBottom: 6,
+          fontWeight: 700,
+        }}
+      >
+        <span>Conclusão</span>
+        <span>
+          {progress.completed}/{progress.total} · {progress.percentage}%
+        </span>
+      </div>
+      <div
+        style={{
+          width: "100%",
+          height: 12,
+          borderRadius: 20,
+          background: "#dfe7e4",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${progress.percentage}%`,
+            height: "100%",
+            borderRadius: 20,
+            background:
+              progress.percentage === 100
+                ? "#198754"
+                : progress.percentage >= 50
+                ? "#f0b400"
+                : "#1976d2",
+          }}
+        />
+      </div>
+      {progress.finalGrade !== null && (
+        <p
+          style={{
+            margin: "10px 0 0",
+            color:
+              progress.finalGrade >= 7
+                ? "#146c43"
+                : progress.finalGrade >= 5
+                ? "#7a5a00"
+                : "#b02a37",
+            fontWeight: 800,
+          }}
+        >
+          🏆 Nota final do curso: {progress.finalGrade.toFixed(1)}
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <div style={styles.container}>
       <main style={styles.menu}>
@@ -66,14 +158,12 @@ export default function HomePage({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))",
+            gridTemplateColumns:
+              "repeat(auto-fit, minmax(min(320px, 100%), 1fr))",
             gap: 20,
           }}
-
-          
         >
-
-           <section style={styles.quizCard}>
+          <section style={styles.quizCard}>
             <h2>⚙️ Introdução - Universo da Mecânica</h2>
             <img
               src={`${process.env.PUBLIC_URL}/images/courses/universo-mecanica.jpg`}
@@ -87,6 +177,7 @@ export default function HomePage({
               }}
             />
             <p>Exercícios interativos sobre cinco módulos de mecânica.</p>
+            <ProgressDetails progress={universeProgress} />
             <button
               style={styles.primaryButton}
               onClick={onOpenQuestionnaires}
@@ -110,6 +201,7 @@ export default function HomePage({
               }}
             />
             <p>Quizzes sobre programação e operação de torno CNC da linha GL.</p>
+            <ProgressDetails progress={gl250Progress} />
             <button style={styles.primaryButton} onClick={onOpenGl250Course}>
               Acessar curso
             </button>
@@ -130,11 +222,11 @@ export default function HomePage({
               }}
             />
             <p>Aulas em vídeo e quizzes sobre programação e operação CNC.</p>
+            <ProgressDetails progress={d800Progress} />
             <button style={styles.primaryButton} onClick={onOpenCourse}>
               Acessar curso
             </button>
           </section>
-
         </div>
       </main>
     </div>

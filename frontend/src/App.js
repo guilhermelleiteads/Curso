@@ -21,7 +21,18 @@ export default function App() {
   const [screen, setScreen] = useState("auth");
   const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [quizScores, setQuizScores] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("quiz-scores") || "{}");
+    } catch {
+      return {};
+    }
+  });
   const quizQuestions = selectedQuiz?.questions || [];
+
+  const scoreStorageKey = selectedCourse
+    ? `${currentUser?.id || currentUser?.email || "anonymous"}:${selectedCourse.title}:${selectedQuiz?.id || ""}`
+    : "";
 
   const selectOption = (optionIndex) => {
     setAnswers((previousAnswers) => ({
@@ -102,6 +113,10 @@ export default function App() {
     return (
       <HomePage
         user={currentUser}
+        quizScores={quizScores}
+        universeQuizzes={universeQuizzes}
+        gl250Quizzes={gl250Quizzes}
+        d800Quizzes={quizzes}
         onLogout={logout}
         onOpenUsers={() => setScreen("users")}
         onOpenCourse={() => {
@@ -133,6 +148,9 @@ export default function App() {
     return (
       <MenuPage
         quizzes={selectedCourse.quizzes}
+        courseTitle={selectedCourse.title}
+        quizScores={quizScores}
+        currentUser={currentUser}
         title={selectedCourse.title}
         onBack={returnHome}
         onSelectQuiz={(quiz) => {
@@ -157,6 +175,21 @@ export default function App() {
     const correct = quizQuestions.filter(
       (question, index) => answers[index] === question.answer
     ).length;
+
+    const grade = Number(((correct / quizQuestions.length) * 10).toFixed(1));
+    if (scoreStorageKey && quizScores[scoreStorageKey]?.grade !== grade) {
+      const updatedScores = {
+        ...quizScores,
+        [scoreStorageKey]: {
+          grade,
+          correct,
+          total: quizQuestions.length,
+          completedAt: new Date().toISOString(),
+        },
+      };
+      setQuizScores(updatedScores);
+      localStorage.setItem("quiz-scores", JSON.stringify(updatedScores));
+    }
 
     return (
       <ResultsPage
