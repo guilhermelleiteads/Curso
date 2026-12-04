@@ -9,8 +9,8 @@
     "pg": "^8.23.1"
   },
   "scripts": {
-    "start": "node backend/server/index.js",
-    "server": "node backend/server/index.js",
+    "start": "node server.js",
+    "server": "node server.js",
     "test:server": "node --test backend/server/auth.test.cjs",
     "build:frontend": "cd frontend && npm run build",
     "start:frontend": "cd frontend && npm start",

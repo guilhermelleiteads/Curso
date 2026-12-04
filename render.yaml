@@ -3,7 +3,7 @@ services:
     name: centro-aprendizagem-api
     runtime: node
     buildCommand: npm install
-    startCommand: npm run server
+    startCommand: node server.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
