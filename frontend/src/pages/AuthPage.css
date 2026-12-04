@@ -243,6 +243,59 @@
   font-size: 0.76rem;
 }
 
+.access-course-carousel {
+  position: relative;
+  width: min(100%, 780px);
+  min-height: 190px;
+  align-self: center;
+  display: grid;
+  place-items: center;
+}
+
+.access-machine-slide {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 100%;
+  max-height: 180px;
+  transform: translate(-50%, -50%) scale(.96);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 700ms ease, transform 900ms ease, visibility 700ms ease;
+}
+
+.access-machine-slide.is-active {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.access-carousel-indicators {
+  position: absolute;
+  right: 24px;
+  bottom: 48px;
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+}
+
+.access-carousel-indicators button {
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(255, 255, 255, .75);
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: width 220ms ease, border-radius 220ms ease, background 220ms ease;
+}
+
+.access-carousel-indicators button.is-active {
+  width: 24px;
+  border-radius: 12px;
+  background: var(--access-accent);
+  border-color: var(--access-accent);
+}
+
 @media (max-width: 900px) {
   .access-shell {
     grid-template-columns: minmax(0, 1fr) minmax(380px, 0.95fr);

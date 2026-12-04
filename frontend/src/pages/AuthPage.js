@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import "./AuthPage.css";
 import { apiUrl } from "../api";
 
@@ -14,6 +14,27 @@ async function requestAccess(endpoint, data) {
   return result.user;
 }
 
+const courseSlides = [
+  {
+    name: "ROMI D800",
+    label: "01 / 03 cursos",
+    alt: "Centro de usinagem ROMI em ambiente industrial",
+    image: "/images/courses/romi-d-1250.png",
+  },
+  {
+    name: "ROMI GL250",
+    label: "02 / 03 cursos",
+    alt: "Centro de torneamento ROMI GL250",
+    image: "/images/courses/romi-gl250-turning-center.png",
+  },
+  {
+    name: "Universo da Mecânica",
+    label: "03 / 03 cursos",
+    alt: "Introdução ao universo da mecânica",
+    image: "/images/courses/universo-mecanica.jpg",
+  },
+];
+
 export default function AuthPage({ onAuthenticated }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
@@ -22,6 +43,7 @@ export default function AuthPage({ onAuthenticated }) {
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [currentSlide, setCurrentSlide] = useState(0);
   const isRegistering = mode === "register";
 
   const changeMode = (nextMode) => {
@@ -55,6 +77,14 @@ export default function AuthPage({ onAuthenticated }) {
     }
   };
 
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setCurrentSlide((current) => (current + 1) % courseSlides.length);
+    }, 5000);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
+
   return (
     <main className="access-shell">
       <section className="access-visual" aria-label="Centro de aprendizagem industrial">
@@ -63,14 +93,32 @@ export default function AuthPage({ onAuthenticated }) {
           <h1>Conhecimento que vira precisão.</h1>
           <p>Aprenda programação, operação e fundamentos de mecânica no seu ritmo.</p>
         </div>
-        <img
-          className="access-machine"
-          src={`${process.env.PUBLIC_URL}/images/courses/romi-d-1250.png`}
-          alt="Centro de usinagem ROMI em ambiente industrial"
-        />
+
+        <div className="access-course-carousel" aria-live="polite">
+          {courseSlides.map((slide, index) => (
+            <img
+              key={slide.name}
+              className={`access-machine access-machine-slide ${index === currentSlide ? "is-active" : ""}`}
+              src={`${process.env.PUBLIC_URL}${slide.image}`}
+              alt={slide.alt}
+            />
+          ))}
+        </div>
         <div className="access-visual-footer">
-          <span>ROMI D800</span>
-          <span>01 / 03 cursos</span>
+          <span>{courseSlides[currentSlide].name}</span>
+          <span>{courseSlides[currentSlide].label}</span>
+        </div>
+        <div className="access-carousel-indicators" aria-label="Selecionar conteúdo">
+          {courseSlides.map((slide, index) => (
+            <button
+              key={slide.name}
+              type="button"
+              className={index === currentSlide ? "is-active" : ""}
+              aria-label={`Mostrar ${slide.name}`}
+              aria-current={index === currentSlide ? "true" : undefined}
+              onClick={() => setCurrentSlide(index)}
+            />
+          ))}
         </div>
       </section>
 
