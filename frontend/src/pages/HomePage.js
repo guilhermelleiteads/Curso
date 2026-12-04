@@ -7,6 +7,7 @@ export default function HomePage({
   onOpenCourse,
   onOpenGl250Course,
   onOpenQuestionnaires,
+  onOpenUsers,
 }) {
   return (
     <div style={styles.container}>
@@ -29,6 +30,21 @@ export default function HomePage({
             <span style={{ color: "#344448", fontSize: 14 }}>
               {user?.name ? `Olá, ${user.name}` : user?.email}
             </span>
+            <button
+              onClick={onOpenUsers}
+              style={{
+                padding: "9px 14px",
+                border: "1px solid #1976d2",
+                borderRadius: 4,
+                background: "#1976d2",
+                color: "#fff",
+                cursor: "pointer",
+                font: "inherit",
+              }}
+              type="button"
+            >
+              Usuários
+            </button>
             <button
               onClick={onLogout}
               style={{

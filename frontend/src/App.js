@@ -8,6 +8,7 @@ import QuizPage from "./pages/QuizPage";
 import ResultsPage from "./pages/ResultsPage";
 import HomePage from "./pages/HomePage";
 import AuthPage from "./pages/AuthPage";
+import UsersPage from "./pages/UsersPage";
 import { apiUrl } from "./api";
 
 export default function App() {
@@ -93,11 +94,16 @@ export default function App() {
     return <AuthPage onAuthenticated={completeAccess} />;
   }
 
+  if (screen === "users") {
+    return <UsersPage onBack={() => setScreen("home")} />;
+  }
+
   if (screen === "home") {
     return (
       <HomePage
         user={currentUser}
         onLogout={logout}
+        onOpenUsers={() => setScreen("users")}
         onOpenCourse={() => {
           setSelectedCourse({
             title: "🎓 Curso Centro de Usinagem ROMI D800",

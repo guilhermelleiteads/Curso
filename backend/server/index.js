@@ -222,6 +222,19 @@ function createApp(options = {}) {
     return response.json({ user });
   });
 
+  app.get("/api/users", async (request, response) => {
+    const currentUser = await getUserFromRequest(request);
+    if (!currentUser) return response.status(401).json({ error: "Faça login para visualizar os usuários." });
+
+    const users = await database.prepare(`
+      SELECT id, name, email, created_at
+      FROM users
+      ORDER BY created_at DESC, id DESC
+    `).all();
+
+    return response.json({ users });
+  });
+
   app.post("/api/auth/logout", async (request, response) => {
     const token = parseCookies(request.headers.cookie)[SESSION_COOKIE];
     if (token) await database.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
