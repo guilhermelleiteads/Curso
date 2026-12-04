@@ -1,3 +1,5 @@
+require("dotenv").config({ path: require("node:path").join(__dirname, ".env") });
+
 const { createApp } = require("./server/index.js");
 
 const app = createApp();
