@@ -229,14 +229,12 @@ function createApp(options = {}) {
 
   app.get("/api/health", (request, response) => response.json({ status: "ok" }));
 
-  if (process.env.NODE_ENV === "production") {
-    const buildPath = path.join(__dirname, "..", "..", "frontend", "build");
-    app.use(express.static(buildPath));
-    app.use((request, response, next) => {
-      if (request.method !== "GET" || request.path.startsWith("/api/")) return next();
-      return response.sendFile(path.join(buildPath, "index.html"));
-    });
-  }
+  app.use((request, response, next) => {
+    if (request.method === "GET" && !request.path.startsWith("/api/")) {
+      return response.status(404).json({ error: "Endpoint não encontrado. O frontend é hospedado separadamente." });
+    }
+    return next();
+  });
 
   app.locals.database = database;
   return app;

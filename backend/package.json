@@ -12,5 +12,8 @@
     "start": "node server.js",
     "server": "node server.js",
     "test": "node --test server/auth.test.cjs"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
   }
 }
