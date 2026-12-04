@@ -53,7 +53,9 @@ function createDatabase(options) {
   if (options.databaseUrl || process.env.DATABASE_URL) {
     const pool = new Pool({
       connectionString: options.databaseUrl || process.env.DATABASE_URL,
+      family: 4,
       ssl: process.env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10000,
     });
 
     const prepare = (sql) => {
