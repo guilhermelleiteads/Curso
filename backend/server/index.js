@@ -49,7 +49,107 @@ function clearSessionCookie(response) {
   );
 }
 
+function createSupabaseRestDatabase(options) {
+  const baseUrl = (options.supabaseUrl || process.env.SUPABASE_URL || "").replace(/\/$/, "");
+  const secretKey = options.supabaseSecretKey || process.env.SUPABASE_SECRET_KEY;
+
+  if (!baseUrl || !secretKey) {
+    throw new Error("SUPABASE_URL e SUPABASE_SECRET_KEY são obrigatórios.");
+  }
+
+  async function request(path, method = "GET", body, extraHeaders = {}) {
+    const response = await fetch(`${baseUrl}/rest/v1/${path}`, {
+      method,
+      headers: {
+        apikey: secretKey,
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+        ...extraHeaders,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+    const text = await response.text();
+    if (!response.ok) {
+      let details = text;
+      try { details = JSON.parse(text); } catch {}
+      const error = new Error(typeof details === "string" ? details : details.message || "Erro no Supabase.");
+      error.code = details.code;
+      throw error;
+    }
+
+    return text ? JSON.parse(text) : null;
+  }
+
+  return {
+    async initialize() {
+      await request("users?select=id&limit=1");
+    },
+    async close() {},
+    prepare(sql) {
+      const normalized = sql.replace(/\s+/g, " ").trim();
+
+      return {
+        async get(...parameters) {
+          if (/FROM sessions JOIN users/.test(normalized)) {
+            const [tokenHash, expiresAt] = parameters;
+            const sessions = await request(`sessions?select=user_id,expires_at&token_hash=eq.${encodeURIComponent(tokenHash)}&expires_at=gt.${expiresAt}&limit=1`);
+            if (!sessions?.[0]) return undefined;
+            const users = await request(`users?select=id,name,email&id=eq.${sessions[0].user_id}&limit=1`);
+            return users?.[0];
+          }
+
+          if (/FROM users WHERE email =/.test(normalized)) {
+            const [email] = parameters;
+            const users = await request(`users?select=id,name,email,password_salt,password_hash&email=eq.${encodeURIComponent(email)}&limit=1`);
+            return users?.[0];
+          }
+
+          return undefined;
+        },
+        async all() {
+          if (/SELECT id, name, email, created_at/.test(normalized)) {
+            return request("users?select=id,name,email,created_at&order=created_at.desc,id.desc");
+          }
+          return [];
+        },
+        async run(...parameters) {
+          if (/INSERT INTO users/.test(normalized)) {
+            const [name, email, salt, hash] = parameters;
+            const rows = await request("users", "POST", { name, email, password_salt: salt, password_hash: hash }, { Prefer: "return=representation" });
+            return { changes: rows?.length || 1, lastInsertRowid: rows?.[0]?.id };
+          }
+
+          if (/INSERT INTO sessions/.test(normalized)) {
+            const [tokenHash, userId, expiresAt] = parameters;
+            await request("sessions", "POST", { token_hash: tokenHash, user_id: userId, expires_at: expiresAt }, { Prefer: "return=minimal" });
+            return { changes: 1 };
+          }
+
+          if (/DELETE FROM sessions WHERE expires_at <=/.test(normalized)) {
+            const [expiresAt] = parameters;
+            await request(`sessions?expires_at=lte.${expiresAt}`, "DELETE", undefined, { Prefer: "return=minimal" });
+            return { changes: 0 };
+          }
+
+          if (/DELETE FROM sessions WHERE token_hash/.test(normalized)) {
+            const [tokenHash] = parameters;
+            await request(`sessions?token_hash=eq.${encodeURIComponent(tokenHash)}`, "DELETE", undefined, { Prefer: "return=minimal" });
+            return { changes: 0 };
+          }
+
+          return { changes: 0 };
+        },
+      };
+    },
+  };
+}
+
 function createDatabase(options) {
+  if (options.supabaseRest || process.env.USE_SUPABASE_REST === "true") {
+    return createSupabaseRestDatabase(options);
+  }
+
   if (options.databaseUrl || process.env.DATABASE_URL) {
     const pool = new Pool({
       connectionString: options.databaseUrl || process.env.DATABASE_URL,
