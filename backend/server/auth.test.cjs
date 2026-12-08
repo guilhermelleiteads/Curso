@@ -314,6 +314,10 @@ test("restricts the users list to configured administrators", async (context) =>
   await regularUser.patch(`/api/users/${regularRegistration.body.user.id}/content`)
     .send({ contentReleased: true }).expect(403);
   await regularUser.post("/api/users").send({}).expect(403);
+  await regularUser.delete(`/api/users/${regularRegistration.body.user.id}`).expect(403);
+  await administrator.delete(`/api/users/${adminRegistration.body.user.id}`).expect(403, {
+    error: "Não é permitido excluir a própria conta administrativa.",
+  });
 
   await administrator.patch(`/api/users/${regularRegistration.body.user.id}/content`)
     .send({ contentKey: "gl250", contentReleased: true }).expect(200, {
@@ -364,6 +368,20 @@ test("restricts the users list to configured administrators", async (context) =>
     gl250: false,
     d800: true,
   });
+
+  app.locals.database.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
+    .run("created-user-session", createdUserId, Date.now() + 60_000);
+  app.locals.database.prepare(`
+    INSERT INTO quiz_results (user_id, course_key, quiz_id, grade, correct_count, question_count, completed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(createdUserId, "d800", "1", 9, 9, 10, new Date().toISOString());
+
+  await administrator.delete(`/api/users/${createdUserId}`).expect(204);
+  assert.equal(app.locals.database.prepare("SELECT COUNT(*) AS count FROM users WHERE id = ?").get(createdUserId).count, 0);
+  assert.equal(app.locals.database.prepare("SELECT COUNT(*) AS count FROM sessions WHERE user_id = ?").get(createdUserId).count, 0);
+  assert.equal(app.locals.database.prepare("SELECT COUNT(*) AS count FROM quiz_results WHERE user_id = ?").get(createdUserId).count, 0);
+  const usersAfterDeletion = await administrator.get("/api/users").expect(200);
+  assert.equal(usersAfterDeletion.body.users.some((user) => user.id === createdUserId), false);
 
   const invalidCreate = await administrator.post("/api/users").send({
     name: "Cadastro inválido",

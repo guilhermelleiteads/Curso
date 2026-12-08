@@ -11,6 +11,7 @@ export default function UsersPage({ onBack }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingIds, setSavingIds] = useState(() => new Set());
+  const [deletingIds, setDeletingIds] = useState(() => new Set());
   const [creating, setCreating] = useState(false);
   const [createMessage, setCreateMessage] = useState("");
   const [newUser, setNewUser] = useState({
@@ -118,6 +119,38 @@ export default function UsersPage({ onBack }) {
     }
   };
 
+  const deleteUser = async (user) => {
+    const confirmed = window.confirm(
+      `Excluir o usuário ${user.name} (${user.email})? Os cursos, sessões e resultados associados também serão removidos. Esta ação não pode ser desfeita.`
+    );
+    if (!confirmed) return;
+
+    setError("");
+    setCreateMessage("");
+    setDeletingIds((current) => new Set(current).add(user.id));
+    try {
+      const response = await fetch(apiUrl(`/api/users/${user.id}`), {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || "Não foi possível excluir o usuário.");
+      }
+
+      setUsers((current) => current.filter((item) => item.id !== user.id));
+      setCreateMessage(`Usuário ${user.name} excluído.`);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setDeletingIds((current) => {
+        const next = new Set(current);
+        next.delete(user.id);
+        return next;
+      });
+    }
+  };
+
   const formatDate = (value) => {
     if (!value) return "—";
     const date = new Date(value);
@@ -206,7 +239,7 @@ export default function UsersPage({ onBack }) {
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr>
-                  {["ID", "Nome", "E-mail", "Cadastro", ...contentOptions.map((option) => option.label)].map((heading) => (
+                  {["ID", "Nome", "E-mail", "Cadastro", ...contentOptions.map((option) => option.label), "Ações"].map((heading) => (
                     <th key={heading} style={{ textAlign: "left", borderBottom: "2px solid #dde4e2", padding: "12px 10px" }}>{heading}</th>
                   ))}
                 </tr>
@@ -232,6 +265,17 @@ export default function UsersPage({ onBack }) {
                         </label>
                       </td>
                     ))}
+                    <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>
+                      <button
+                        type="button"
+                        aria-label={`Excluir ${user.name}`}
+                        disabled={Boolean(user.isAdmin) || deletingIds.has(user.id)}
+                        onClick={() => deleteUser(user)}
+                        style={{ padding: "7px 10px", border: "1px solid #b42318", borderRadius: 6, background: "white", color: "#b42318", cursor: user.isAdmin || deletingIds.has(user.id) ? "not-allowed" : "pointer" }}
+                      >
+                        {deletingIds.has(user.id) ? "Excluindo..." : "Excluir"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

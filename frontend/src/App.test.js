@@ -560,3 +560,33 @@ test('creates a new user with selected course access', async () => {
     }),
   }));
 });
+
+test('confirms user deletion and removes the account from the list after server success', async () => {
+  const listedUser = {
+    id: 31,
+    name: 'Aluno para excluir',
+    email: 'excluir@example.com',
+    created_at: '2026-12-08T12:00:00.000Z',
+    isAdmin: false,
+    contentAccess: { universoMecanica: false, gl250: true, d800: false },
+  };
+  const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === `/api/users/${listedUser.id}` && options.method === 'DELETE') return apiResponse(204);
+    if (requestPath === '/api/users') return apiResponse(200, { users: [listedUser] });
+    return apiResponse(404);
+  });
+  render(<UsersPage onBack={jest.fn()} />);
+
+  fireEvent.click(await screen.findByRole('button', { name: /excluir aluno para excluir/i }));
+
+  expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/sessões e resultados associados também serão removidos/i));
+  await waitFor(() => expect(screen.queryByText('excluir@example.com')).not.toBeInTheDocument());
+  expect(screen.getByRole('status')).toHaveTextContent(/usuário aluno para excluir excluído/i);
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/users\/31$/), expect.objectContaining({
+    method: 'DELETE',
+    credentials: 'include',
+  }));
+  confirmSpy.mockRestore();
+});
