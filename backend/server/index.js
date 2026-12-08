@@ -51,7 +51,7 @@ function clearSessionCookie(response) {
 
 function createSupabaseRestDatabase(options) {
   const baseUrl = (options.supabaseUrl || process.env.SUPABASE_URL || "").replace(/\/$/, "");
-  const secretKey = options.supabaseSecretKey || process.env.SUPABASE_SECRET_KEY;
+  const secretKey = options.supabaseSecretKey || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!baseUrl || !secretKey) {
     throw new Error("SUPABASE_URL e SUPABASE_SECRET_KEY são obrigatórios.");
@@ -146,7 +146,15 @@ function createSupabaseRestDatabase(options) {
 }
 
 function createDatabase(options) {
-  if (options.supabaseRest || process.env.USE_SUPABASE_REST === "true") {
+  const hasSupabaseRestCredentials = Boolean(
+    (options.supabaseUrl || process.env.SUPABASE_URL)
+    && (options.supabaseSecretKey || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)
+  );
+  if (
+    options.supabaseRest
+    || process.env.USE_SUPABASE_REST === "true"
+    || (process.env.USE_SUPABASE_REST !== "false" && hasSupabaseRestCredentials)
+  ) {
     return createSupabaseRestDatabase(options);
   }
 
