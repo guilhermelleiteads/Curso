@@ -148,7 +148,7 @@ function createSupabaseRestDatabase(options) {
         },
         async run(...parameters) {
           if (/INSERT INTO users/.test(normalized)) {
-            const [name, email, salt, hash, universeValue, gl250Value, d800Value] = parameters;
+            const [name, email, salt, hash, universeValue, gl250Value, d800Value, requestedAccessJson] = parameters;
             const user = { name, email, password_salt: salt, password_hash: hash };
             if (parameters.length >= 7) {
               const isRequest = normalized.includes("universo_mecanica_requested");
@@ -156,6 +156,9 @@ function createSupabaseRestDatabase(options) {
               user[columns.universoMecanica] = universeValue;
               user[columns.gl250] = gl250Value;
               user[columns.d800] = d800Value;
+            }
+            if (normalized.includes("content_access") && requestedAccessJson) {
+              user.content_access = JSON.parse(requestedAccessJson);
             }
             const rows = await request("users", "POST", user, { Prefer: "return=representation" });
             return { changes: rows?.length || 1, lastInsertRowid: rows?.[0]?.id };
@@ -279,6 +282,7 @@ function createDatabase(options) {
             universo_mecanica_requested BOOLEAN NOT NULL DEFAULT FALSE,
             gl250_requested BOOLEAN NOT NULL DEFAULT FALSE,
             d800_requested BOOLEAN NOT NULL DEFAULT FALSE,
+            content_access JSONB NOT NULL DEFAULT '{}'::jsonb,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
           );
           ALTER TABLE users ADD COLUMN IF NOT EXISTS content_released BOOLEAN NOT NULL DEFAULT FALSE;
@@ -288,6 +292,13 @@ function createDatabase(options) {
           ALTER TABLE users ADD COLUMN IF NOT EXISTS universo_mecanica_requested BOOLEAN NOT NULL DEFAULT FALSE;
           ALTER TABLE users ADD COLUMN IF NOT EXISTS gl250_requested BOOLEAN NOT NULL DEFAULT FALSE;
           ALTER TABLE users ADD COLUMN IF NOT EXISTS d800_requested BOOLEAN NOT NULL DEFAULT FALSE;
+          ALTER TABLE users ADD COLUMN IF NOT EXISTS content_access JSONB NOT NULL DEFAULT '{}'::jsonb;
+          UPDATE users SET content_access = jsonb_build_object(
+            'gl250', gl250_requested,
+            'd800', d800_requested,
+            'universo-mecanica', universo_mecanica_requested
+          ) WHERE content_access = '{}'::jsonb
+            AND (universo_mecanica_requested OR gl250_requested OR d800_requested);
           UPDATE users SET universo_mecanica_released = TRUE, gl250_released = TRUE, d800_released = TRUE
             WHERE content_released = TRUE;
           UPDATE users SET content_released = FALSE WHERE content_released = TRUE;
@@ -338,6 +349,7 @@ function createDatabase(options) {
       universo_mecanica_requested INTEGER NOT NULL DEFAULT 0,
       gl250_requested INTEGER NOT NULL DEFAULT 0,
       d800_requested INTEGER NOT NULL DEFAULT 0,
+      content_access TEXT NOT NULL DEFAULT '{}',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE TABLE IF NOT EXISTS sessions (
@@ -365,6 +377,9 @@ function createDatabase(options) {
   const userColumns = database.pragma("table_info(users)").map((column) => column.name);
   for (const column of [...Object.values(CONTENT_COLUMNS), ...Object.values(REQUEST_COLUMNS)]) {
     if (!userColumns.includes(column)) database.exec(`ALTER TABLE users ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!userColumns.includes("content_access")) {
+    database.exec("ALTER TABLE users ADD COLUMN content_access TEXT NOT NULL DEFAULT '{}'");
   }
   database.exec(`
     UPDATE users SET universo_mecanica_released = 1, gl250_released = 1, d800_released = 1
@@ -466,8 +481,8 @@ function createApp(options = {}) {
       const result = await database.prepare(`
         INSERT INTO users (
           name, email, password_salt, password_hash,
-          universo_mecanica_requested, gl250_requested, d800_requested
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+          universo_mecanica_requested, gl250_requested, d800_requested, content_access
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         name,
         email,
@@ -476,6 +491,11 @@ function createApp(options = {}) {
         database.dialect === "sqlite" ? Number(requestedCourses.universoMecanica) : requestedCourses.universoMecanica,
         database.dialect === "sqlite" ? Number(requestedCourses.gl250) : requestedCourses.gl250,
         database.dialect === "sqlite" ? Number(requestedCourses.d800) : requestedCourses.d800,
+        JSON.stringify({
+          gl250: requestedCourses.gl250,
+          d800: requestedCourses.d800,
+          "universo-mecanica": requestedCourses.universoMecanica,
+        }),
       );
       const user = withAdminStatus({
         id: Number(result.lastInsertRowid),

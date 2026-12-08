@@ -92,7 +92,7 @@ test("persists public signup course requests in the requested columns without gr
 
     const storedCourses = app.locals.database.prepare(`
       SELECT universo_mecanica_requested, gl250_requested, d800_requested,
-        universo_mecanica_released, gl250_released, d800_released
+        universo_mecanica_released, gl250_released, d800_released, content_access
       FROM users WHERE id = ?
     `).get(registration.body.user.id);
 
@@ -103,6 +103,7 @@ test("persists public signup course requests in the requested columns without gr
       universo_mecanica_released: 0,
       gl250_released: 0,
       d800_released: 0,
+      content_access: JSON.stringify({ gl250: true, d800: true, "universo-mecanica": true }),
     });
     assert.deepEqual(registration.body.user.requestedCourses, {
       universoMecanica: true,
@@ -179,6 +180,11 @@ test("sends signup course requests to Supabase REST columns", async () => {
     assert.equal(userPayload.universo_mecanica_requested, true);
     assert.equal(userPayload.gl250_requested, true);
     assert.equal(userPayload.d800_requested, true);
+    assert.deepEqual(userPayload.content_access, {
+      gl250: true,
+      d800: true,
+      "universo-mecanica": true,
+    });
     assert.deepEqual(registration.body.user.requestedCourses, {
       universoMecanica: true,
       gl250: true,

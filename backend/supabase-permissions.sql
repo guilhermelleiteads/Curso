@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS public.users (
 	universo_mecanica_requested BOOLEAN NOT NULL DEFAULT FALSE,
 	gl250_requested BOOLEAN NOT NULL DEFAULT FALSE,
 	d800_requested BOOLEAN NOT NULL DEFAULT FALSE,
+	content_access JSONB NOT NULL DEFAULT '{}'::jsonb,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -51,6 +52,32 @@ ALTER TABLE public.users
 ADD COLUMN IF NOT EXISTS universo_mecanica_requested BOOLEAN NOT NULL DEFAULT FALSE,
 ADD COLUMN IF NOT EXISTS gl250_requested BOOLEAN NOT NULL DEFAULT FALSE,
 ADD COLUMN IF NOT EXISTS d800_requested BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE public.users
+ADD COLUMN IF NOT EXISTS content_access JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+ALTER TABLE public.users
+ALTER COLUMN content_access DROP DEFAULT;
+
+ALTER TABLE public.users
+ALTER COLUMN content_access TYPE JSONB
+USING CASE
+	WHEN content_access IS NULL OR BTRIM(content_access::TEXT) = '' THEN '{}'::jsonb
+	ELSE content_access::TEXT::jsonb
+END;
+
+ALTER TABLE public.users
+ALTER COLUMN content_access SET DEFAULT '{}'::jsonb,
+ALTER COLUMN content_access SET NOT NULL;
+
+UPDATE public.users
+SET content_access = jsonb_build_object(
+	'gl250', gl250_requested,
+	'd800', d800_requested,
+	'universo-mecanica', universo_mecanica_requested
+)
+WHERE content_access = '{}'::jsonb
+	AND (universo_mecanica_requested OR gl250_requested OR d800_requested);
 
 UPDATE public.users
 SET universo_mecanica_released = TRUE,
