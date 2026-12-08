@@ -387,7 +387,7 @@ test('keeps legacy scores and retries migration after the server recovers', asyn
   render(<App />);
   await enterPlatform();
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(/não foi possível migrar 1 resultado/i);
+  expect(await screen.findByRole('alert')).toHaveTextContent(/não foi possível migrar 1 resultado.*servidor temporariamente indisponível/i);
   expect(JSON.parse(localStorage.getItem('quiz-scores'))[legacyKey]).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: /tentar carregar novamente/i }));
 

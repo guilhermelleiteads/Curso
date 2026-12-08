@@ -33,6 +33,13 @@ function hashToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+function isMissingQuizResultsTable(error) {
+  return error.code === "42P01"
+    || error.code === "PGRST205"
+    || error.code === "PGRST204"
+    || (error.code === "SQLITE_ERROR" && /no such table: quiz_results/i.test(error.message));
+}
+
 function parseCookies(header = "") {
   return Object.fromEntries(
     header.split(";").map((part) => {
@@ -525,7 +532,12 @@ function createApp(options = {}) {
         questionCount: result.question_count,
         completedAt: result.completed_at,
       })) });
-    } catch {
+    } catch (error) {
+      if (isMissingQuizResultsTable(error)) {
+        return response.status(503).json({
+          error: "A tabela de resultados não está configurada no banco. Execute o SQL atualizado backend/supabase-permissions.sql no Supabase.",
+        });
+      }
       return response.status(500).json({ error: "Não foi possível carregar seus resultados." });
     }
   });
@@ -538,27 +550,28 @@ function createApp(options = {}) {
     const { courseKey, quizId, grade, correctCount, questionCount } = body;
     const numericQuizId = typeof quizId === "number" ? quizId : Number(quizId);
     const completedAt = new Date(body.completedAt || Date.now());
-    if (
-      typeof courseKey !== "string"
-      || !Object.hasOwn(COURSE_QUIZ_COUNTS, courseKey)
-      || !Number.isSafeInteger(numericQuizId)
-      || numericQuizId < 1
-      || numericQuizId > COURSE_QUIZ_COUNTS[courseKey]
-      || typeof grade !== "number"
-      || !Number.isFinite(grade)
-      || grade < 0
-      || grade > 10
-      || !Number.isSafeInteger(correctCount)
+    let validationError = "";
+    if (typeof courseKey !== "string" || !Object.hasOwn(COURSE_QUIZ_COUNTS, courseKey)) {
+      validationError = "O curso informado não é reconhecido.";
+    } else if (!Number.isSafeInteger(numericQuizId) || numericQuizId < 1 || numericQuizId > COURSE_QUIZ_COUNTS[courseKey]) {
+      validationError = "O número do quiz não existe neste curso.";
+    } else if (typeof grade !== "number" || !Number.isFinite(grade) || grade < 0 || grade > 10) {
+      validationError = "A nota precisa ser um número entre 0 e 10.";
+    } else if (
+      !Number.isSafeInteger(correctCount)
       || correctCount < 0
       || !Number.isSafeInteger(questionCount)
       || questionCount < 1
       || questionCount > 100
       || correctCount > questionCount
-      || grade !== Number(((correctCount / questionCount) * 10).toFixed(1))
-      || Number.isNaN(completedAt.getTime())
     ) {
-      return response.status(400).json({ error: "Informe curso, quiz, nota e quantidade de questões válidos." });
+      validationError = "As quantidades de acertos e questões são inválidas.";
+    } else if (grade !== Number(((correctCount / questionCount) * 10).toFixed(1))) {
+      validationError = "A nota não corresponde à quantidade de acertos e questões.";
+    } else if (Number.isNaN(completedAt.getTime())) {
+      validationError = "A data de conclusão é inválida.";
     }
+    if (validationError) return response.status(400).json({ error: validationError });
 
     const normalizedCompletedAt = completedAt.toISOString();
     try {
@@ -590,7 +603,13 @@ function createApp(options = {}) {
           completedAt: normalizedCompletedAt,
         },
       });
-    } catch {
+    } catch (error) {
+      if (isMissingQuizResultsTable(error)) {
+        return response.status(503).json({
+          error: "A tabela de resultados não está configurada no banco. Execute o SQL atualizado backend/supabase-permissions.sql no Supabase.",
+        });
+      }
+      console.error("Falha ao salvar resultado do quiz:", error);
       return response.status(500).json({ error: "Não foi possível salvar seu resultado." });
     }
   });

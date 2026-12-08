@@ -218,6 +218,35 @@ test("preserves quiz results after the API database is reopened", async (context
   }]);
 });
 
+test("reports when quiz result storage is missing from the database", async () => {
+  const app = createApp({ databasePath: ":memory:" });
+  try {
+    const student = request.agent(app);
+    await student.post("/api/auth/register").send({
+      name: "Aluno de teste",
+      email: "sem-tabela@example.com",
+      password: "senha-segura-1",
+    }).expect(201);
+    app.locals.database.exec("DROP TABLE quiz_results");
+
+    await student.get("/api/results").expect(503, {
+      error: "A tabela de resultados não está configurada no banco. Execute o SQL atualizado backend/supabase-permissions.sql no Supabase.",
+    });
+    await student.post("/api/results").send({
+      courseKey: "gl250",
+      quizId: 1,
+      grade: 8.5,
+      correctCount: 17,
+      questionCount: 20,
+      completedAt: "2026-12-08T12:00:00.000Z",
+    }).expect(503, {
+      error: "A tabela de resultados não está configurada no banco. Execute o SQL atualizado backend/supabase-permissions.sql no Supabase.",
+    });
+  } finally {
+    app.locals.database.close();
+  }
+});
+
 test("migrates existing global content access into all three course permissions", async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-platform-migration-test-"));
   const databasePath = path.join(directory, "platform.sqlite");

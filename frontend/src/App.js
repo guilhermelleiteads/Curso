@@ -89,7 +89,7 @@ export default function App() {
       const scoreKey = storageKey.slice(prefix.length);
       const lastSeparator = scoreKey.lastIndexOf(":");
       if (lastSeparator < 0) {
-        issues.push(storageKey);
+        issues.push("uma entrada local tem uma chave inválida");
         continue;
       }
 
@@ -110,7 +110,7 @@ export default function App() {
         && !Number.isNaN(completedAt.getTime());
 
       if (!courseKey || !Number.isSafeInteger(quizId) || quizId < 1 || quizId > COURSE_QUIZ_COUNTS[courseKey] || !validScore) {
-        issues.push(storageKey);
+        issues.push("um resultado local contém curso, quiz, nota ou data inválidos");
         continue;
       }
 
@@ -135,13 +135,13 @@ export default function App() {
           const result = await response.json().catch(() => ({}));
           throw new Error(result.error || "O servidor recusou um resultado antigo.");
         }
-      } catch {
-        issues.push(storageKey);
+      } catch (requestError) {
+        issues.push(requestError.message);
       }
     }
 
     return issues.length
-      ? `Não foi possível migrar ${issues.length} resultado(s) local(is). O cache foi mantido; tente carregar novamente.`
+      ? `Não foi possível migrar ${issues.length} resultado(s) local(is). Primeira causa: ${issues[0]}. O cache foi mantido.`
       : "";
   };
 
