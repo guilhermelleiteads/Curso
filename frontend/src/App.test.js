@@ -518,3 +518,45 @@ test('does not show a release as saved when the API does not confirm the individ
   expect(await screen.findByText(/api publicada não confirmou a liberação individual/i)).toBeInTheDocument();
   expect(accessCheckbox).not.toBeChecked();
 });
+
+test('creates a new user with selected course access', async () => {
+  const createdUser = {
+    id: 21,
+    name: 'Nova aluna',
+    email: 'nova@example.com',
+    isAdmin: false,
+    contentAccess: { universoMecanica: true, gl250: false, d800: true },
+    created_at: '2026-12-08T12:00:00.000Z',
+  };
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/users' && options.method === 'POST') {
+      return apiResponse(201, { user: createdUser });
+    }
+    if (requestPath === '/api/users') return apiResponse(200, { users: [] });
+    return apiResponse(404);
+  });
+  render(<UsersPage onBack={jest.fn()} />);
+
+  fireEvent.change(screen.getByLabelText(/^nome$/i), { target: { value: createdUser.name } });
+  fireEvent.change(screen.getByLabelText(/^e-mail$/i), { target: { value: createdUser.email } });
+  fireEvent.change(screen.getByLabelText(/senha inicial/i), { target: { value: 'senha-inicial-1' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /universo da mecânica$/i }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /romi d800$/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^criar usuário$/i }));
+
+  expect(await screen.findByRole('status')).toHaveTextContent(/usuário criado com as permissões selecionadas/i);
+  expect(screen.getByText('nova@example.com')).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: /universo da mecânica liberado para nova aluna/i })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /romi gl250 liberado para nova aluna/i })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /romi d800 liberado para nova aluna/i })).toBeChecked();
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/users$/), expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'Nova aluna',
+      email: 'nova@example.com',
+      password: 'senha-inicial-1',
+      contentAccess: { universoMecanica: true, gl250: false, d800: true },
+    }),
+  }));
+});

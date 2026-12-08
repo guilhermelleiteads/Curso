@@ -313,6 +313,7 @@ test("restricts the users list to configured administrators", async (context) =>
   await regularUser.get("/api/users").expect(403);
   await regularUser.patch(`/api/users/${regularRegistration.body.user.id}/content`)
     .send({ contentReleased: true }).expect(403);
+  await regularUser.post("/api/users").send({}).expect(403);
 
   await administrator.patch(`/api/users/${regularRegistration.body.user.id}/content`)
     .send({ contentKey: "gl250", contentReleased: true }).expect(200, {
@@ -336,4 +337,39 @@ test("restricts the users list to configured administrators", async (context) =>
     password: "senha-segura-1",
   }).expect(200);
   assert.deepEqual(freshLogin.body.user.contentAccess, listedUser.contentAccess);
+
+  const createdUserResponse = await administrator.post("/api/users").send({
+    name: "Nova aluna",
+    email: "nova@example.com",
+    password: "senha-inicial-1",
+    contentAccess: { universoMecanica: true, gl250: false, d800: true },
+  }).expect(201);
+  assert.deepEqual(createdUserResponse.body.user.contentAccess, {
+    universoMecanica: true,
+    gl250: false,
+    d800: true,
+  });
+  const createdUserId = createdUserResponse.body.user.id;
+  const persistedPermissions = app.locals.database.prepare(`
+    SELECT universo_mecanica_released, gl250_released, d800_released FROM users WHERE id = ?
+  `).get(createdUserId);
+  assert.deepEqual(persistedPermissions, {
+    universo_mecanica_released: 1,
+    gl250_released: 0,
+    d800_released: 1,
+  });
+  const createdUserList = await administrator.get("/api/users").expect(200);
+  assert.deepEqual(createdUserList.body.users.find((user) => user.id === createdUserId).contentAccess, {
+    universoMecanica: true,
+    gl250: false,
+    d800: true,
+  });
+
+  const invalidCreate = await administrator.post("/api/users").send({
+    name: "Cadastro inválido",
+    email: "invalido@example.com",
+    password: "senha-inicial-2",
+    contentAccess: { universoMecanica: true },
+  }).expect(400);
+  assert.match(invalidCreate.body.error, /liberação válida/i);
 });

@@ -143,8 +143,14 @@ function createSupabaseRestDatabase(options) {
         },
         async run(...parameters) {
           if (/INSERT INTO users/.test(normalized)) {
-            const [name, email, salt, hash] = parameters;
-            const rows = await request("users", "POST", { name, email, password_salt: salt, password_hash: hash }, { Prefer: "return=representation" });
+            const [name, email, salt, hash, universeReleased, gl250Released, d800Released] = parameters;
+            const user = { name, email, password_salt: salt, password_hash: hash };
+            if (parameters.length >= 7) {
+              user.universo_mecanica_released = universeReleased;
+              user.gl250_released = gl250Released;
+              user.d800_released = d800Released;
+            }
+            const rows = await request("users", "POST", user, { Prefer: "return=representation" });
             return { changes: rows?.length || 1, lastInsertRowid: rows?.[0]?.id };
           }
 
@@ -185,6 +191,12 @@ function createSupabaseRestDatabase(options) {
             const [tokenHash] = parameters;
             await request(`sessions?token_hash=eq.${encodeURIComponent(tokenHash)}`, "DELETE", undefined, { Prefer: "return=minimal" });
             return { changes: 0 };
+          }
+
+          if (/DELETE FROM users WHERE id = \?/.test(normalized)) {
+            const [userId] = parameters;
+            const rows = await request(`users?id=eq.${encodeURIComponent(userId)}`, "DELETE", undefined, { Prefer: "return=representation" });
+            return { changes: rows?.length || 0 };
           }
 
           return { changes: 0 };
@@ -473,6 +485,91 @@ function createApp(options = {}) {
     `).all();
 
     return response.json({ users: users.map(withAdminStatus) });
+  });
+
+  app.post("/api/users", async (request, response) => {
+    const currentUser = await getUserFromRequest(request);
+    if (!currentUser) return response.status(401).json({ error: "Faça login para criar um usuário." });
+    if (!currentUser.isAdmin) return response.status(403).json({ error: "Acesso permitido apenas para administradores." });
+
+    const name = typeof request.body.name === "string" ? request.body.name.trim() : "";
+    const email = typeof request.body.email === "string" ? request.body.email.trim().toLowerCase() : "";
+    const password = typeof request.body.password === "string" ? request.body.password : "";
+    const contentAccess = request.body.contentAccess;
+    if (
+      name.length < 2
+      || name.length > 120
+      || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      || email.length > 254
+      || password.length < 8
+      || password.length > 256
+      || !contentAccess
+      || typeof contentAccess !== "object"
+      || Array.isArray(contentAccess)
+      || Object.keys(CONTENT_COLUMNS).some((key) => typeof contentAccess[key] !== "boolean")
+    ) {
+      return response.status(400).json({ error: "Informe nome, e-mail, senha (mínimo de 8 caracteres) e liberação válida para os três cursos." });
+    }
+
+    try {
+      const salt = crypto.randomBytes(16).toString("hex");
+      const passwordHash = await hashPassword(password, salt);
+      const result = await database.prepare(`
+        INSERT INTO users (
+          name, email, password_salt, password_hash,
+          universo_mecanica_released, gl250_released, d800_released
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        name,
+        email,
+        salt,
+        passwordHash,
+        database.dialect === "sqlite" ? Number(contentAccess.universoMecanica) : contentAccess.universoMecanica,
+        database.dialect === "sqlite" ? Number(contentAccess.gl250) : contentAccess.gl250,
+        database.dialect === "sqlite" ? Number(contentAccess.d800) : contentAccess.d800,
+      );
+      const createdUser = await database.prepare(`
+        SELECT id, name, email, content_released,
+          universo_mecanica_released, gl250_released, d800_released, created_at
+        FROM users WHERE id = ?
+      `).get(result.lastInsertRowid);
+      return response.status(201).json({ user: withAdminStatus(createdUser) });
+    } catch (error) {
+      if (error.code === "SQLITE_CONSTRAINT_UNIQUE" || error.code === "23505") {
+        return response.status(409).json({ error: "Já existe uma conta com este e-mail." });
+      }
+      console.error("Falha ao criar usuário pelo painel administrativo:", error);
+      return response.status(500).json({ error: "Não foi possível criar o usuário." });
+    }
+  });
+
+  app.delete("/api/users/:id", async (request, response) => {
+    const currentUser = await getUserFromRequest(request);
+    if (!currentUser) return response.status(401).json({ error: "Faça login para excluir um usuário." });
+    if (!currentUser.isAdmin) return response.status(403).json({ error: "Acesso permitido apenas para administradores." });
+
+    const userId = Number(request.params.id);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      return response.status(400).json({ error: "Informe um usuário válido para excluir." });
+    }
+    if (userId === Number(currentUser.id)) {
+      return response.status(403).json({ error: "Não é permitido excluir a própria conta administrativa." });
+    }
+
+    const targetUser = await database.prepare("SELECT id, email FROM users WHERE id = ?").get(userId);
+    if (!targetUser) return response.status(404).json({ error: "Usuário não encontrado." });
+    if (withAdminStatus(targetUser).isAdmin) {
+      return response.status(403).json({ error: "Não é permitido excluir outra conta administrativa." });
+    }
+
+    try {
+      const deletion = await database.prepare("DELETE FROM users WHERE id = ?").run(userId);
+      if (!deletion.changes) return response.status(404).json({ error: "Usuário não encontrado." });
+      return response.status(204).end();
+    } catch (error) {
+      console.error("Falha ao excluir usuário:", error);
+      return response.status(500).json({ error: "Não foi possível excluir o usuário." });
+    }
   });
 
   app.patch("/api/users/:id/content", async (request, response) => {

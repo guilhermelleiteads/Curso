@@ -11,6 +11,14 @@ export default function UsersPage({ onBack }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingIds, setSavingIds] = useState(() => new Set());
+  const [creating, setCreating] = useState(false);
+  const [createMessage, setCreateMessage] = useState("");
+  const [newUser, setNewUser] = useState({
+    name: "",
+    email: "",
+    password: "",
+    contentAccess: { universoMecanica: false, gl250: false, d800: false },
+  });
 
   useEffect(() => {
     let active = true;
@@ -22,7 +30,13 @@ export default function UsersPage({ onBack }) {
         return result.users || [];
       })
       .then((data) => {
-        if (active) setUsers(data);
+        if (active) {
+          setUsers((current) => {
+            const loadedIds = new Set(data.map((user) => user.id));
+            const newlyCreated = current.filter((user) => !loadedIds.has(user.id));
+            return [...newlyCreated, ...data];
+          });
+        }
       })
       .catch((requestError) => {
         if (active) setError(requestError.message);
@@ -70,6 +84,40 @@ export default function UsersPage({ onBack }) {
     }
   };
 
+  const createUser = async (event) => {
+    event.preventDefault();
+    setError("");
+    setCreateMessage("");
+    setCreating(true);
+
+    try {
+      const response = await fetch(apiUrl("/api/users"), {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newUser),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Não foi possível criar o usuário.");
+      if (!result.user?.id || !result.user.contentAccess) {
+        throw new Error("A API não confirmou as permissões iniciais. Atualize/republique o backend e tente novamente.");
+      }
+
+      setUsers((current) => [result.user, ...current]);
+      setNewUser({
+        name: "",
+        email: "",
+        password: "",
+        contentAccess: { universoMecanica: false, gl250: false, d800: false },
+      });
+      setCreateMessage("Usuário criado com as permissões selecionadas.");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const formatDate = (value) => {
     if (!value) return "—";
     const date = new Date(value);
@@ -91,6 +139,67 @@ export default function UsersPage({ onBack }) {
 
         {loading && <p>Carregando usuários...</p>}
         {error && <p style={{ color: "#b42318" }}>{error}</p>}
+        {createMessage && <p role="status" style={{ color: "#146c43" }}>{createMessage}</p>}
+
+        <form onSubmit={createUser} style={{ borderTop: "1px solid #dde4e2", borderBottom: "1px solid #dde4e2", padding: "20px 0", margin: "20px 0" }}>
+          <h2 style={{ margin: "0 0 16px", fontSize: 20 }}>Criar usuário</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: 12, marginBottom: 16 }}>
+            <label style={{ display: "grid", gap: 6 }}>
+              Nome
+              <input
+                autoComplete="name"
+                required
+                maxLength={120}
+                value={newUser.name}
+                onChange={(event) => setNewUser((current) => ({ ...current, name: event.target.value }))}
+              />
+            </label>
+            <label style={{ display: "grid", gap: 6 }}>
+              E-mail
+              <input
+                autoComplete="email"
+                required
+                type="email"
+                maxLength={254}
+                value={newUser.email}
+                onChange={(event) => setNewUser((current) => ({ ...current, email: event.target.value }))}
+              />
+            </label>
+            <label style={{ display: "grid", gap: 6 }}>
+              Senha inicial
+              <input
+                autoComplete="new-password"
+                required
+                type="password"
+                minLength={8}
+                maxLength={256}
+                value={newUser.password}
+                onChange={(event) => setNewUser((current) => ({ ...current, password: event.target.value }))}
+              />
+            </label>
+          </div>
+          <fieldset style={{ border: 0, padding: 0, margin: "0 0 16px" }}>
+            <legend style={{ fontWeight: 700, marginBottom: 8 }}>Cursos liberados</legend>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 24px" }}>
+              {contentOptions.map(({ key, label }) => (
+                <label key={key} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={newUser.contentAccess[key]}
+                    onChange={(event) => setNewUser((current) => ({
+                      ...current,
+                      contentAccess: { ...current.contentAccess, [key]: event.target.checked },
+                    }))}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <button type="submit" disabled={creating} style={{ padding: "10px 16px", border: 0, borderRadius: 6, background: "#1976d2", color: "white", cursor: creating ? "wait" : "pointer" }}>
+            {creating ? "Criando..." : "Criar usuário"}
+          </button>
+        </form>
 
         {!loading && !error && (
           <div style={{ overflowX: "auto" }}>
