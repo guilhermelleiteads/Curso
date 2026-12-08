@@ -360,6 +360,38 @@ test('migrates only this student’s legacy results and preserves newer server r
   expect(JSON.parse(localStorage.getItem('quiz-scores'))[`1:${gl250Title}:1`]).toBeDefined();
 });
 
+test('migrates legacy scores with plain course titles, string numbers, and no completion date', async () => {
+  const legacyKey = '1:Curso Centro de Torneamento ROMI GL250:1';
+  localStorage.setItem('quiz-scores', JSON.stringify({
+    [legacyKey]: { grade: '8.5', correct: '17', total: '20' },
+  }));
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') return apiResponse(200, { user: existingUser });
+    if (requestPath === '/api/results' && options.method === 'POST') {
+      return apiResponse(200, { result: JSON.parse(options.body) });
+    }
+    if (requestPath === '/api/results') return apiResponse(200, { results: [] });
+    if (requestPath === '/api/auth/logout') return apiResponse(204);
+    return apiResponse(404);
+  });
+  render(<App />);
+  await enterPlatform();
+
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/results$/), expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({
+      courseKey: 'gl250',
+      quizId: 1,
+      grade: 8.5,
+      correctCount: 17,
+      questionCount: 20,
+    }),
+  })));
+  expect(JSON.parse(localStorage.getItem('quiz-scores'))[legacyKey]).toBeDefined();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
 test('keeps legacy scores and retries migration after the server recovers', async () => {
   const legacyKey = '1:⚙️ Curso Centro de Torneamento ROMI GL250:1';
   localStorage.setItem('quiz-scores', JSON.stringify({

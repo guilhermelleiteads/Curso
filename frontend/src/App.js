@@ -21,6 +21,15 @@ const COURSE_KEYS_BY_TITLE = Object.fromEntries(
 );
 const COURSE_QUIZ_COUNTS = { universoMecanica: 5, gl250: 9, d800: 8 };
 
+function resolveLegacyCourseKey(title) {
+  if (COURSE_KEYS_BY_TITLE[title]) return COURSE_KEYS_BY_TITLE[title];
+  const normalizedTitle = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (normalizedTitle.includes("universo") && normalizedTitle.includes("mecanica")) return "universoMecanica";
+  if (normalizedTitle.includes("gl250") || (normalizedTitle.includes("torneamento") && normalizedTitle.includes("romi"))) return "gl250";
+  if (normalizedTitle.includes("d800") || (normalizedTitle.includes("usinagem") && normalizedTitle.includes("romi"))) return "d800";
+  return null;
+}
+
 function readStoredScores() {
   try {
     const scores = JSON.parse(localStorage.getItem("quiz-scores") || "{}");
@@ -94,42 +103,58 @@ export default function App() {
       }
 
       const courseTitle = scoreKey.slice(0, lastSeparator);
-      const courseKey = COURSE_KEYS_BY_TITLE[courseTitle];
+      const courseKey = resolveLegacyCourseKey(courseTitle);
       const quizId = Number(scoreKey.slice(lastSeparator + 1));
-      const completedAt = new Date(score?.completedAt || "");
-      const validScore = Number.isFinite(score?.grade)
-        && score.grade >= 0
-        && score.grade <= 10
-        && Number.isSafeInteger(score?.correct)
-        && Number.isSafeInteger(score?.total)
-        && score.total > 0
-        && score.total <= 100
-        && score.correct >= 0
-        && score.correct <= score.total
-        && score.grade === Number(((score.correct / score.total) * 10).toFixed(1))
-        && !Number.isNaN(completedAt.getTime());
+      const grade = Number(score?.grade ?? score?.nota);
+      const correctCount = Number(score?.correct ?? score?.correctCount);
+      const questionCount = Number(score?.total ?? score?.questionCount);
+      const hasCompletedAt = Boolean(score?.completedAt);
+      const completedAt = hasCompletedAt ? new Date(score.completedAt) : null;
+      const validScore = Number.isFinite(grade)
+        && grade >= 0
+        && grade <= 10
+        && Number.isSafeInteger(correctCount)
+        && Number.isSafeInteger(questionCount)
+        && questionCount > 0
+        && questionCount <= 100
+        && correctCount >= 0
+        && correctCount <= questionCount
+        && grade === Number(((correctCount / questionCount) * 10).toFixed(1))
+        && (!completedAt || !Number.isNaN(completedAt.getTime()));
 
-      if (!courseKey || !Number.isSafeInteger(quizId) || quizId < 1 || quizId > COURSE_QUIZ_COUNTS[courseKey] || !validScore) {
-        issues.push("um resultado local contém curso, quiz, nota ou data inválidos");
+      if (!courseKey) {
+        issues.push("um resultado local usa um nome de curso não reconhecido");
+        continue;
+      }
+      if (!Number.isSafeInteger(quizId) || quizId < 1 || quizId > COURSE_QUIZ_COUNTS[courseKey]) {
+        issues.push(`um resultado local tem número de quiz inválido no curso ${courseKey}`);
         continue;
       }
 
       const existingResult = serverResultsByQuiz.get(`${courseKey}:${quizId}`);
-      if (existingResult && new Date(existingResult.completedAt).getTime() >= completedAt.getTime()) continue;
+      const serverTime = new Date(existingResult?.completedAt || "").getTime();
+      const localTime = completedAt?.getTime();
+      if (existingResult && (!Number.isFinite(localTime) || (Number.isFinite(serverTime) && serverTime >= localTime))) continue;
+
+      if (!validScore) {
+        issues.push(`o resultado local do curso ${courseKey}, quiz ${quizId}, tem nota ou contagem incompatível`);
+        continue;
+      }
 
       try {
+        const migratedResult = {
+          courseKey,
+          quizId,
+          grade,
+          correctCount,
+          questionCount,
+        };
+        if (completedAt) migratedResult.completedAt = completedAt.toISOString();
         const response = await fetch(apiUrl("/api/results"), {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            courseKey,
-            quizId,
-            grade: score.grade,
-            correctCount: score.correct,
-            questionCount: score.total,
-            completedAt: completedAt.toISOString(),
-          }),
+          body: JSON.stringify(migratedResult),
         });
         if (!response.ok) {
           const result = await response.json().catch(() => ({}));

@@ -92,6 +92,7 @@ Estados possíveis: `Pendente`, `Em andamento`, `Concluída` ou `Bloqueada`.
 - [x] Manter o cache local; nenhuma entrada é removida, inclusive quando o servidor confirma o recebimento.
 - [x] Informar quando dados locais não puderem ser migrados e permitir nova tentativa pela ação de recarregar progresso.
 - [x] Validar importação, precedência remota, falha/retry e preservação do cache por testes automatizados.
+- [x] Aceitar variações legadas de título sem emojis, métricas numéricas como texto e data de conclusão ausente; sem data, o servidor registra a hora da importação.
 
 **Critério de conclusão:** resultados locais válidos são enviados para a conta autenticada sem perda ou duplicação.
 
@@ -132,7 +133,7 @@ Atualizar esta tabela ao concluir cada etapa. Registrar somente informações n�
 | 2. Armazenamento de progresso | Concluída | 2026-12-08 | Criada `quiz_results` para PostgreSQL, SQLite e Supabase; campos e restrições validados por teste do backend (5/5). |
 | 3. API de resultados | Concluída | 2026-12-08 | `GET`/`POST /api/results` implementados; 6 testes do backend passaram, incluindo upsert, validação e isolamento entre alunos. |
 | 4. Interface conectada à API | Concluída | 2026-12-08 | Carregamento remoto, salvamento no fim do quiz, estados de feedback e retry implementados; 14 testes do frontend e build de produção passaram. Cache local mantido para migração na etapa 5. |
-| 5. Migração do cache local | Concluída | 2026-12-08 | Importação seletiva por ID/e-mail, validação de cursos/quiz/notas/datas, precedência do servidor e retry sem apagar o cache; 16 testes do frontend passaram. Itens inválidos permanecem no cache e são informados ao usuário. |
+| 5. Migração do cache local | Concluída | 2026-12-08 | Importação seletiva por ID/e-mail, compatibilidade com títulos sem emojis e números serializados como texto, precedência do servidor e retry sem apagar o cache. Sem data antiga, registra a hora da importação. Inconsistências de nota/contagem são reportadas; 17 testes do frontend passaram. |
 | 6. Testes e smoke test | Concluída localmente | 2026-12-08 | 7 testes do backend e 16 do frontend passaram; resultado sobreviveu ao fechamento/reabertura do SQLite e o build compilou. Isolamento, upsert e retry cobertos. Smoke test direto no PostgreSQL publicado ainda precisa ser feito após deploy. |
 | 7. Backup e restauração | Pendente | — | — |
 
