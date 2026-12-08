@@ -13,6 +13,8 @@ export default function HomePage({
   gl250Quizzes = [],
   d800Quizzes = [],
   contentAccess = {},
+  progressLoadError = "",
+  onRetryProgress,
 }) {
   const userKey = user?.id || user?.email || "anonymous";
 
@@ -157,6 +159,13 @@ export default function HomePage({
             </button>
           </div>
         </header>
+
+        {progressLoadError && (
+          <p role="alert" style={{ color: "#b42318" }}>
+            Não foi possível atualizar o progresso salvo na sua conta: {progressLoadError}{" "}
+            <button type="button" onClick={onRetryProgress}>Tentar carregar novamente</button>
+          </p>
+        )}
 
         <div
           style={{

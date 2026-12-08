@@ -5,6 +5,9 @@ export default function ResultsPage({
   quiz,
   answers,
   correct,
+  saveStatus = "idle",
+  saveError = "",
+  onRetrySave,
   onRestart,
   onBack,
 }) {
@@ -20,6 +23,14 @@ export default function ResultsPage({
         <p>✅ Acertos: {correct}</p>
         <p>❌ Erros: {wrong}</p>
         <p>📊 Nota: {((correct / questions.length) * 10).toFixed(1)}</p>
+        {saveStatus === "saving" && <p role="status">Salvando seu progresso...</p>}
+        {saveStatus === "saved" && <p role="status">Progresso salvo na sua conta.</p>}
+        {saveStatus === "error" && (
+          <div role="alert">
+            <p>O resultado ficou salvo neste dispositivo, mas não foi enviado ao servidor: {saveError}</p>
+            <button type="button" onClick={onRetrySave}>Tentar salvar novamente</button>
+          </div>
+        )}
 
         <hr />
 

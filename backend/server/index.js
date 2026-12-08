@@ -14,6 +14,11 @@ const CONTENT_COLUMNS = {
   gl250: "gl250_released",
   d800: "d800_released",
 };
+const COURSE_QUIZ_COUNTS = {
+  universoMecanica: 5,
+  gl250: 9,
+  d800: 8,
+};
 
 function hashPassword(password, salt) {
   return new Promise((resolve, reject) => {
@@ -119,9 +124,13 @@ function createSupabaseRestDatabase(options) {
 
           return undefined;
         },
-        async all() {
+        async all(...parameters) {
           if (/SELECT id, name, email, content_released, universo_mecanica_released, gl250_released, d800_released, created_at/.test(normalized)) {
             return request("users?select=id,name,email,content_released,universo_mecanica_released,gl250_released,d800_released,created_at&order=created_at.desc,id.desc");
+          }
+          if (/FROM quiz_results WHERE user_id =/.test(normalized)) {
+            const [userId] = parameters;
+            return request(`quiz_results?select=course_key,quiz_id,grade,correct_count,question_count,completed_at&user_id=eq.${encodeURIComponent(userId)}&order=completed_at.desc,course_key.asc,quiz_id.asc`);
           }
           return [];
         },
@@ -135,6 +144,20 @@ function createSupabaseRestDatabase(options) {
           if (/INSERT INTO sessions/.test(normalized)) {
             const [tokenHash, userId, expiresAt] = parameters;
             await request("sessions", "POST", { token_hash: tokenHash, user_id: userId, expires_at: expiresAt }, { Prefer: "return=minimal" });
+            return { changes: 1 };
+          }
+
+          if (/INSERT INTO quiz_results/.test(normalized)) {
+            const [userId, courseKey, quizId, grade, correctCount, questionCount, completedAt] = parameters;
+            await request("quiz_results?on_conflict=user_id,course_key,quiz_id", "POST", {
+              user_id: userId,
+              course_key: courseKey,
+              quiz_id: quizId,
+              grade,
+              correct_count: correctCount,
+              question_count: questionCount,
+              completed_at: completedAt,
+            }, { Prefer: "resolution=merge-duplicates,return=minimal" });
             return { changes: 1 };
           }
 
@@ -244,6 +267,17 @@ function createDatabase(options) {
             expires_at BIGINT NOT NULL
           );
           CREATE INDEX IF NOT EXISTS sessions_expiration ON sessions(expires_at);
+          CREATE TABLE IF NOT EXISTS quiz_results (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            course_key TEXT NOT NULL,
+            quiz_id TEXT NOT NULL,
+            grade NUMERIC(4, 1) NOT NULL CHECK (grade >= 0 AND grade <= 10),
+            correct_count INTEGER NOT NULL CHECK (correct_count >= 0),
+            question_count INTEGER NOT NULL CHECK (question_count > 0 AND correct_count <= question_count),
+            completed_at TIMESTAMPTZ NOT NULL,
+            UNIQUE (user_id, course_key, quiz_id)
+          );
         `);
       },
       async close() {
@@ -277,6 +311,17 @@ function createDatabase(options) {
       expires_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS sessions_expiration ON sessions(expires_at);
+    CREATE TABLE IF NOT EXISTS quiz_results (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      course_key TEXT NOT NULL,
+      quiz_id TEXT NOT NULL,
+      grade REAL NOT NULL CHECK (grade >= 0 AND grade <= 10),
+      correct_count INTEGER NOT NULL CHECK (correct_count >= 0),
+      question_count INTEGER NOT NULL CHECK (question_count > 0 AND correct_count <= question_count),
+      completed_at TEXT NOT NULL,
+      UNIQUE (user_id, course_key, quiz_id)
+    );
   `);
 
   if (!database.pragma("table_info(users)").some((column) => column.name === "content_released")) {
@@ -459,6 +504,95 @@ function createApp(options = {}) {
       return response.json({ id: userId, contentKey, contentReleased, contentAccess });
     }
     return response.json({ id: userId, contentReleased });
+  });
+
+  app.get("/api/results", async (request, response) => {
+    const currentUser = await getUserFromRequest(request);
+    if (!currentUser) return response.status(401).json({ error: "Faça login para visualizar seus resultados." });
+
+    try {
+      const results = await database.prepare(`
+        SELECT course_key, quiz_id, grade, correct_count, question_count, completed_at
+        FROM quiz_results
+        WHERE user_id = ?
+        ORDER BY completed_at DESC, course_key ASC, quiz_id ASC
+      `).all(currentUser.id);
+      return response.json({ results: results.map((result) => ({
+        courseKey: result.course_key,
+        quizId: Number(result.quiz_id),
+        grade: Number(result.grade),
+        correctCount: result.correct_count,
+        questionCount: result.question_count,
+        completedAt: result.completed_at,
+      })) });
+    } catch {
+      return response.status(500).json({ error: "Não foi possível carregar seus resultados." });
+    }
+  });
+
+  app.post("/api/results", async (request, response) => {
+    const currentUser = await getUserFromRequest(request);
+    if (!currentUser) return response.status(401).json({ error: "Faça login para salvar seus resultados." });
+
+    const body = request.body || {};
+    const { courseKey, quizId, grade, correctCount, questionCount } = body;
+    const numericQuizId = typeof quizId === "number" ? quizId : Number(quizId);
+    const completedAt = new Date(body.completedAt || Date.now());
+    if (
+      typeof courseKey !== "string"
+      || !Object.hasOwn(COURSE_QUIZ_COUNTS, courseKey)
+      || !Number.isSafeInteger(numericQuizId)
+      || numericQuizId < 1
+      || numericQuizId > COURSE_QUIZ_COUNTS[courseKey]
+      || typeof grade !== "number"
+      || !Number.isFinite(grade)
+      || grade < 0
+      || grade > 10
+      || !Number.isSafeInteger(correctCount)
+      || correctCount < 0
+      || !Number.isSafeInteger(questionCount)
+      || questionCount < 1
+      || questionCount > 100
+      || correctCount > questionCount
+      || grade !== Number(((correctCount / questionCount) * 10).toFixed(1))
+      || Number.isNaN(completedAt.getTime())
+    ) {
+      return response.status(400).json({ error: "Informe curso, quiz, nota e quantidade de questões válidos." });
+    }
+
+    const normalizedCompletedAt = completedAt.toISOString();
+    try {
+      await database.prepare(`
+        INSERT INTO quiz_results (user_id, course_key, quiz_id, grade, correct_count, question_count, completed_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (user_id, course_key, quiz_id) DO UPDATE SET
+          grade = EXCLUDED.grade,
+          correct_count = EXCLUDED.correct_count,
+          question_count = EXCLUDED.question_count,
+          completed_at = EXCLUDED.completed_at
+      `).run(
+        currentUser.id,
+        courseKey,
+        String(numericQuizId),
+        grade,
+        correctCount,
+        questionCount,
+        normalizedCompletedAt,
+      );
+
+      return response.status(200).json({
+        result: {
+          courseKey,
+          quizId: numericQuizId,
+          grade,
+          correctCount,
+          questionCount,
+          completedAt: normalizedCompletedAt,
+        },
+      });
+    } catch {
+      return response.status(500).json({ error: "Não foi possível salvar seu resultado." });
+    }
   });
 
   app.post("/api/auth/logout", async (request, response) => {

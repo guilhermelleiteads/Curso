@@ -76,6 +76,148 @@ test("rejects malformed or incomplete registration data", async () => {
   }
 });
 
+test("creates quiz result storage with per-user quiz uniqueness and valid score checks", async () => {
+  const app = createApp({ databasePath: ":memory:" });
+  try {
+    const resultTable = app.locals.database.prepare("PRAGMA table_info(quiz_results)").all();
+    assert.deepEqual(resultTable.map((column) => column.name), [
+      "id",
+      "user_id",
+      "course_key",
+      "quiz_id",
+      "grade",
+      "correct_count",
+      "question_count",
+      "completed_at",
+    ]);
+
+    const user = await request(app).post("/api/auth/register").send({
+      name: "Aluno de teste",
+      email: "resultado@example.com",
+      password: "senha-segura-1",
+    });
+    const insertResult = app.locals.database.prepare(`
+      INSERT INTO quiz_results (user_id, course_key, quiz_id, grade, correct_count, question_count, completed_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    const resultValues = [user.body.user.id, "gl250", "quiz-1", 8.5, 17, 20, new Date().toISOString()];
+
+    insertResult.run(...resultValues);
+    assert.throws(() => insertResult.run(...resultValues), { code: "SQLITE_CONSTRAINT_UNIQUE" });
+    assert.throws(() => insertResult.run(user.body.user.id, "gl250", "quiz-2", 11, 17, 20, new Date().toISOString()), /CHECK constraint failed/);
+  } finally {
+    app.locals.database.close();
+  }
+});
+
+test("saves and lists quiz results only for the authenticated user", async () => {
+  const app = createApp({ databasePath: ":memory:" });
+  try {
+    const firstStudent = request.agent(app);
+    const secondStudent = request.agent(app);
+    const firstAccount = await firstStudent.post("/api/auth/register").send({
+      name: "Primeiro aluno",
+      email: "primeiro@example.com",
+      password: "senha-segura-1",
+    });
+    const secondAccount = await secondStudent.post("/api/auth/register").send({
+      name: "Segundo aluno",
+      email: "segundo@example.com",
+      password: "senha-segura-2",
+    });
+
+    await request(app).get("/api/results").expect(401);
+    await request(app).post("/api/results").send({}).expect(401);
+    await secondStudent.get("/api/results").expect(200, { results: [] });
+
+    const resultBody = {
+      userId: secondAccount.body.user.id,
+      courseKey: "gl250",
+      quizId: 1,
+      grade: 8.5,
+      correctCount: 17,
+      questionCount: 20,
+      completedAt: "2026-12-08T12:00:00.000Z",
+    };
+    const savedResult = await firstStudent.post("/api/results").send(resultBody).expect(200);
+    assert.deepEqual(savedResult.body.result, {
+      courseKey: "gl250",
+      quizId: 1,
+      grade: 8.5,
+      correctCount: 17,
+      questionCount: 20,
+      completedAt: "2026-12-08T12:00:00.000Z",
+    });
+
+    const updatedResult = await firstStudent.post("/api/results").send({
+      ...resultBody,
+      grade: 9,
+      correctCount: 18,
+      completedAt: "2026-12-08T12:30:00.000Z",
+    }).expect(200);
+    assert.equal(updatedResult.body.result.grade, 9);
+    const firstResults = await firstStudent.get("/api/results").expect(200);
+    assert.equal(firstResults.body.results.length, 1);
+    assert.equal(firstResults.body.results[0].grade, 9);
+    assert.equal(firstResults.body.results[0].quizId, 1);
+    await secondStudent.get("/api/results").expect(200, { results: [] });
+
+    const invalidPayloads = [
+      { ...resultBody, courseKey: "unknown" },
+      { ...resultBody, quizId: 10 },
+      { ...resultBody, grade: 11 },
+      { ...resultBody, correctCount: 21 },
+      { ...resultBody, grade: 8, correctCount: 17 },
+      { ...resultBody, completedAt: "data-invalida" },
+    ];
+    for (const invalidPayload of invalidPayloads) {
+      await firstStudent.post("/api/results").send(invalidPayload).expect(400);
+    }
+  } finally {
+    app.locals.database.close();
+  }
+});
+
+test("preserves quiz results after the API database is reopened", async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-platform-results-restart-"));
+  const databasePath = path.join(directory, "platform.sqlite");
+  let app = createApp({ databasePath });
+  context.after(() => {
+    app.locals.database.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const student = request.agent(app);
+  const registration = await student.post("/api/auth/register").send({
+    name: "Aluno persistente",
+    email: "persistente@example.com",
+    password: "senha-segura-1",
+  }).expect(201);
+  const sessionCookie = registration.headers["set-cookie"][0].split(";")[0];
+  const savedResult = {
+    courseKey: "d800",
+    quizId: 4,
+    grade: 9,
+    correctCount: 9,
+    questionCount: 10,
+    completedAt: "2026-12-08T15:00:00.000Z",
+  };
+
+  await student.post("/api/results").send(savedResult).expect(200);
+  app.locals.database.close();
+  app = createApp({ databasePath });
+
+  const restoredResults = await request(app)
+    .get("/api/results")
+    .set("Cookie", sessionCookie)
+    .expect(200);
+  assert.deepEqual(restoredResults.body.results, [{
+    ...savedResult,
+    correctCount: 9,
+    questionCount: 10,
+  }]);
+});
+
 test("migrates existing global content access into all three course permissions", async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-platform-migration-test-"));
   const databasePath = path.join(directory, "platform.sqlite");

@@ -11,6 +11,25 @@ import AuthPage from "./pages/AuthPage";
 import UsersPage from "./pages/UsersPage";
 import { apiUrl } from "./api";
 
+const COURSE_TITLES = {
+  universoMecanica: "⚙️ Introdução - Universo da Mecânica",
+  gl250: "⚙️ Curso Centro de Torneamento ROMI GL250",
+  d800: "🎓 Curso Centro de Usinagem ROMI D800",
+};
+const COURSE_KEYS_BY_TITLE = Object.fromEntries(
+  Object.entries(COURSE_TITLES).map(([courseKey, title]) => [title, courseKey])
+);
+const COURSE_QUIZ_COUNTS = { universoMecanica: 5, gl250: 9, d800: 8 };
+
+function readStoredScores() {
+  try {
+    const scores = JSON.parse(localStorage.getItem("quiz-scores") || "{}");
+    return scores && typeof scores === "object" && !Array.isArray(scores) ? scores : {};
+  } catch {
+    return {};
+  }
+}
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [isCheckingSession, setIsCheckingSession] = useState(false);
@@ -18,16 +37,14 @@ export default function App() {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState({});
   const [finished, setFinished] = useState(false);
+  const [progressLoadError, setProgressLoadError] = useState("");
+  const [resultSaveStatus, setResultSaveStatus] = useState("idle");
+  const [resultSaveError, setResultSaveError] = useState("");
+  const [pendingResult, setPendingResult] = useState(null);
   const [screen, setScreen] = useState("auth");
   const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
-  const [quizScores, setQuizScores] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("quiz-scores") || "{}");
-    } catch {
-      return {};
-    }
-  });
+  const [quizScores, setQuizScores] = useState(readStoredScores);
   const hasGranularAccess = currentUser?.contentAccess && typeof currentUser.contentAccess === "object";
   const contentAccess = Object.fromEntries(["universoMecanica", "gl250", "d800"].map((contentKey) => [
     contentKey,
@@ -50,7 +67,7 @@ export default function App() {
     if (currentQuestion < quizQuestions.length - 1) {
       setCurrentQuestion((question) => question + 1);
     } else {
-      setFinished(true);
+      finishQuiz();
     }
   };
 
@@ -58,6 +75,154 @@ export default function App() {
     if (currentQuestion > 0) {
       setCurrentQuestion((question) => question - 1);
     }
+  };
+
+  const migrateLegacyProgress = async (user, localScores, serverResults) => {
+    const userPrefixes = [...new Set([user?.id, user?.email].filter(Boolean).map((value) => `${value}:`))];
+    const serverResultsByQuiz = new Map(serverResults.map((item) => [`${item.courseKey}:${item.quizId}`, item]));
+    const issues = [];
+
+    for (const [storageKey, score] of Object.entries(localScores)) {
+      const prefix = userPrefixes.find((candidate) => storageKey.startsWith(candidate));
+      if (!prefix) continue;
+
+      const scoreKey = storageKey.slice(prefix.length);
+      const lastSeparator = scoreKey.lastIndexOf(":");
+      if (lastSeparator < 0) {
+        issues.push(storageKey);
+        continue;
+      }
+
+      const courseTitle = scoreKey.slice(0, lastSeparator);
+      const courseKey = COURSE_KEYS_BY_TITLE[courseTitle];
+      const quizId = Number(scoreKey.slice(lastSeparator + 1));
+      const completedAt = new Date(score?.completedAt || "");
+      const validScore = Number.isFinite(score?.grade)
+        && score.grade >= 0
+        && score.grade <= 10
+        && Number.isSafeInteger(score?.correct)
+        && Number.isSafeInteger(score?.total)
+        && score.total > 0
+        && score.total <= 100
+        && score.correct >= 0
+        && score.correct <= score.total
+        && score.grade === Number(((score.correct / score.total) * 10).toFixed(1))
+        && !Number.isNaN(completedAt.getTime());
+
+      if (!courseKey || !Number.isSafeInteger(quizId) || quizId < 1 || quizId > COURSE_QUIZ_COUNTS[courseKey] || !validScore) {
+        issues.push(storageKey);
+        continue;
+      }
+
+      const existingResult = serverResultsByQuiz.get(`${courseKey}:${quizId}`);
+      if (existingResult && new Date(existingResult.completedAt).getTime() >= completedAt.getTime()) continue;
+
+      try {
+        const response = await fetch(apiUrl("/api/results"), {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            courseKey,
+            quizId,
+            grade: score.grade,
+            correctCount: score.correct,
+            questionCount: score.total,
+            completedAt: completedAt.toISOString(),
+          }),
+        });
+        if (!response.ok) {
+          const result = await response.json().catch(() => ({}));
+          throw new Error(result.error || "O servidor recusou um resultado antigo.");
+        }
+      } catch {
+        issues.push(storageKey);
+      }
+    }
+
+    return issues.length
+      ? `Não foi possível migrar ${issues.length} resultado(s) local(is). O cache foi mantido; tente carregar novamente.`
+      : "";
+  };
+
+  const loadProgress = async (user) => {
+    setProgressLoadError("");
+    try {
+      const response = await fetch(apiUrl("/api/results"), { credentials: "include" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Não foi possível carregar o progresso.");
+
+      const userKey = user?.id || user?.email || "anonymous";
+      const serverResults = result.results || [];
+      const migrationError = await migrateLegacyProgress(user, readStoredScores(), serverResults);
+      if (migrationError) setProgressLoadError(migrationError);
+
+      const serverScores = serverResults.reduce((scores, item) => {
+        const courseTitle = COURSE_TITLES[item.courseKey];
+        if (!courseTitle) return scores;
+        scores[`${userKey}:${courseTitle}:${item.quizId}`] = {
+          grade: Number(item.grade),
+          correct: Number(item.correctCount),
+          total: Number(item.questionCount),
+          completedAt: item.completedAt,
+        };
+        return scores;
+      }, {});
+
+      setQuizScores((current) => {
+        const updatedScores = { ...current, ...serverScores };
+        localStorage.setItem("quiz-scores", JSON.stringify(updatedScores));
+        return updatedScores;
+      });
+      if (!migrationError) setProgressLoadError("");
+    } catch (requestError) {
+      setProgressLoadError(requestError.message);
+    }
+  };
+
+  const saveResult = async (result) => {
+    setResultSaveStatus("saving");
+    setResultSaveError("");
+    try {
+      const response = await fetch(apiUrl("/api/results"), {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(result),
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(responseBody.error || "Não foi possível salvar o resultado no servidor.");
+      setResultSaveStatus("saved");
+    } catch (requestError) {
+      setResultSaveStatus("error");
+      setResultSaveError(requestError.message);
+    }
+  };
+
+  const finishQuiz = () => {
+    const correct = quizQuestions.filter(
+      (question, index) => answers[index] === question.answer
+    ).length;
+    const grade = Number(((correct / quizQuestions.length) * 10).toFixed(1));
+    const completedAt = new Date().toISOString();
+    const updatedScores = {
+      ...quizScores,
+      [scoreStorageKey]: { grade, correct, total: quizQuestions.length, completedAt },
+    };
+    const result = {
+      courseKey: selectedCourse.key,
+      quizId: selectedQuiz.id,
+      grade,
+      correctCount: correct,
+      questionCount: quizQuestions.length,
+      completedAt,
+    };
+
+    setQuizScores(updatedScores);
+    localStorage.setItem("quiz-scores", JSON.stringify(updatedScores));
+    setPendingResult(result);
+    setFinished(true);
+    saveResult(result);
   };
 
   const backToMenu = () => {
@@ -89,6 +254,7 @@ export default function App() {
   const completeAccess = (user) => {
     setCurrentUser(user);
     setScreen("home");
+    loadProgress(user);
   };
 
   const logout = async () => {
@@ -127,6 +293,8 @@ export default function App() {
       <HomePage
         user={currentUser}
         quizScores={quizScores}
+        progressLoadError={progressLoadError}
+        onRetryProgress={() => loadProgress(currentUser)}
         universeQuizzes={universeQuizzes}
         gl250Quizzes={gl250Quizzes}
         d800Quizzes={quizzes}
@@ -136,6 +304,7 @@ export default function App() {
         onOpenCourse={() => {
           if (!contentAccess.d800) return;
           setSelectedCourse({
+            key: "d800",
             title: "🎓 Curso Centro de Usinagem ROMI D800",
             quizzes,
           });
@@ -144,6 +313,7 @@ export default function App() {
         onOpenGl250Course={() => {
           if (!contentAccess.gl250) return;
           setSelectedCourse({
+            key: "gl250",
             title: "⚙️ Curso Centro de Torneamento ROMI GL250",
             quizzes: gl250Quizzes,
           });
@@ -152,6 +322,7 @@ export default function App() {
         onOpenQuestionnaires={() => {
           if (!contentAccess.universoMecanica) return;
           setSelectedCourse({
+            key: "universoMecanica",
             title: "⚙️ Introdução - Universo da Mecânica",
             quizzes: universeQuizzes,
           });
@@ -172,6 +343,9 @@ export default function App() {
         onBack={returnHome}
         onSelectQuiz={(quiz) => {
           setSelectedQuiz(quiz);
+          setResultSaveStatus("idle");
+          setResultSaveError("");
+          setPendingResult(null);
           setScreen("quiz");
         }}
       />
@@ -193,26 +367,14 @@ export default function App() {
       (question, index) => answers[index] === question.answer
     ).length;
 
-    const grade = Number(((correct / quizQuestions.length) * 10).toFixed(1));
-    if (scoreStorageKey && quizScores[scoreStorageKey]?.grade !== grade) {
-      const updatedScores = {
-        ...quizScores,
-        [scoreStorageKey]: {
-          grade,
-          correct,
-          total: quizQuestions.length,
-          completedAt: new Date().toISOString(),
-        },
-      };
-      setQuizScores(updatedScores);
-      localStorage.setItem("quiz-scores", JSON.stringify(updatedScores));
-    }
-
     return (
       <ResultsPage
         quiz={selectedQuiz}
         answers={answers}
         correct={correct}
+        saveStatus={resultSaveStatus}
+        saveError={resultSaveError}
+        onRetrySave={() => pendingResult && saveResult(pendingResult)}
         onRestart={restartQuiz}
         onBack={backToMenu}
       />

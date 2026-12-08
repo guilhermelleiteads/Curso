@@ -20,6 +20,7 @@ function apiResponse(status, data = {}) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   global.fetch = jest.fn((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
     if (requestPath === '/api/auth/login') {
@@ -30,6 +31,10 @@ beforeEach(() => {
     }
     if (requestPath === '/api/auth/logout') return apiResponse(204);
     if (requestPath === '/api/users') return apiResponse(200, { users: [] });
+    if (requestPath === '/api/results' && options.method === 'POST') {
+      return apiResponse(200, { result: JSON.parse(options.body) });
+    }
+    if (requestPath === '/api/results') return apiResponse(200, { results: [] });
     return apiResponse(500, { error: 'Erro inesperado no teste.' });
   });
 });
@@ -167,6 +172,11 @@ test('opens the GL250 course and lists quizzes 1 to 9', async () => {
   });
 
   expect(screen.getByRole('heading', { name: /resultado final/i })).toBeInTheDocument();
+  expect(await screen.findByText(/progresso salvo na sua conta/i)).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/results$/), expect.objectContaining({
+    method: 'POST',
+    body: expect.stringContaining('"courseKey":"gl250"'),
+  }));
   fireEvent.click(screen.getByRole('button', { name: /voltar ao menu/i }));
   fireEvent.click(screen.getByRole('button', { name: /menu inicial/i }));
   expect(await screen.findByText(/1\/9 · 11%/i)).toBeInTheDocument();
@@ -259,6 +269,164 @@ test('only opens the course with an individual release', async () => {
   expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /conteúdo não liberado/i })).toHaveLength(2);
   expect(screen.getByRole('button', { name: /acessar curso/i })).toBeEnabled();
+});
+
+test('loads saved progress from the server for the signed-in student', async () => {
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') return apiResponse(200, { user: existingUser });
+    if (requestPath === '/api/results') {
+      return apiResponse(200, {
+        results: [{
+          courseKey: 'gl250',
+          quizId: 1,
+          grade: 8.5,
+          correctCount: 17,
+          questionCount: 20,
+          completedAt: '2026-12-08T12:00:00.000Z',
+        }],
+      });
+    }
+    if (requestPath === '/api/auth/logout') return apiResponse(204);
+    return apiResponse(404);
+  });
+  render(<App />);
+  await enterPlatform();
+  fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[0]);
+
+  expect(await screen.findByText(/nota: 8\.5 — 17\/20 acertos/i)).toBeInTheDocument();
+});
+
+test('migrates only this student’s legacy results and preserves newer server results', async () => {
+  const gl250Title = '⚙️ Curso Centro de Torneamento ROMI GL250';
+  localStorage.setItem('quiz-scores', JSON.stringify({
+    [`1:${gl250Title}:1`]: {
+      grade: 8.5,
+      correct: 17,
+      total: 20,
+      completedAt: '2026-12-01T12:00:00.000Z',
+    },
+    [`1:${gl250Title}:2`]: {
+      grade: 7,
+      correct: 14,
+      total: 20,
+      completedAt: '2026-12-01T12:00:00.000Z',
+    },
+    [`2:${gl250Title}:3`]: {
+      grade: 9,
+      correct: 18,
+      total: 20,
+      completedAt: '2026-12-01T12:00:00.000Z',
+    },
+  }));
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') return apiResponse(200, { user: existingUser });
+    if (requestPath === '/api/results' && options.method === 'POST') {
+      return apiResponse(200, { result: JSON.parse(options.body) });
+    }
+    if (requestPath === '/api/results') {
+      return apiResponse(200, {
+        results: [{
+          courseKey: 'gl250',
+          quizId: 2,
+          grade: 9,
+          correctCount: 18,
+          questionCount: 20,
+          completedAt: '2026-12-02T12:00:00.000Z',
+        }],
+      });
+    }
+    if (requestPath === '/api/auth/logout') return apiResponse(204);
+    return apiResponse(404);
+  });
+  render(<App />);
+  await enterPlatform();
+
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/results$/), expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({
+      courseKey: 'gl250',
+      quizId: 1,
+      grade: 8.5,
+      correctCount: 17,
+      questionCount: 20,
+      completedAt: '2026-12-01T12:00:00.000Z',
+    }),
+  })));
+  expect(global.fetch.mock.calls.filter(([url, options]) => (
+    new URL(url, 'http://localhost').pathname === '/api/results' && options?.method === 'POST'
+  ))).toHaveLength(1);
+  expect(JSON.parse(localStorage.getItem('quiz-scores'))[`1:${gl250Title}:1`]).toBeDefined();
+});
+
+test('keeps legacy scores and retries migration after the server recovers', async () => {
+  const legacyKey = '1:⚙️ Curso Centro de Torneamento ROMI GL250:1';
+  localStorage.setItem('quiz-scores', JSON.stringify({
+    [legacyKey]: {
+      grade: 8.5,
+      correct: 17,
+      total: 20,
+      completedAt: '2026-12-01T12:00:00.000Z',
+    },
+  }));
+  let migrationAttempts = 0;
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') return apiResponse(200, { user: existingUser });
+    if (requestPath === '/api/results' && options.method === 'POST') {
+      migrationAttempts += 1;
+      return migrationAttempts === 1
+        ? apiResponse(503, { error: 'Servidor temporariamente indisponível.' })
+        : apiResponse(200, { result: JSON.parse(options.body) });
+    }
+    if (requestPath === '/api/results') return apiResponse(200, { results: [] });
+    if (requestPath === '/api/auth/logout') return apiResponse(204);
+    return apiResponse(404);
+  });
+  render(<App />);
+  await enterPlatform();
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/não foi possível migrar 1 resultado/i);
+  expect(JSON.parse(localStorage.getItem('quiz-scores'))[legacyKey]).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: /tentar carregar novamente/i }));
+
+  await waitFor(() => expect(migrationAttempts).toBe(2));
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  expect(JSON.parse(localStorage.getItem('quiz-scores'))[legacyKey]).toBeDefined();
+});
+
+test('allows retrying a failed result save', async () => {
+  let saveAttempts = 0;
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') return apiResponse(200, { user: existingUser });
+    if (requestPath === '/api/results' && options.method === 'POST') {
+      saveAttempts += 1;
+      return saveAttempts === 1
+        ? apiResponse(503, { error: 'Servidor temporariamente indisponível.' })
+        : apiResponse(200, { result: JSON.parse(options.body) });
+    }
+    if (requestPath === '/api/results') return apiResponse(200, { results: [] });
+    if (requestPath === '/api/auth/logout') return apiResponse(204);
+    return apiResponse(404);
+  });
+  render(<App />);
+  await enterPlatform();
+  fireEvent.click(screen.getByRole('button', { name: /acessar introdução/i }));
+  fireEvent.click(screen.getAllByRole('button', { name: /iniciar aula/i })[0]);
+  fireEvent.click(screen.getByRole('button', { name: /iniciar quiz/i }));
+
+  const firstQuiz = universeQuizzes[0];
+  firstQuiz.questions.forEach((question, index) => {
+    fireEvent.click(screen.getByRole('button', { name: question.options[question.answer], exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: index === firstQuiz.questions.length - 1 ? /finalizar/i : /próxima/i }));
+  });
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/servidor temporariamente indisponível/i);
+  fireEvent.click(screen.getByRole('button', { name: /tentar salvar novamente/i }));
+  expect(await screen.findByText(/progresso salvo na sua conta/i)).toBeInTheDocument();
+  expect(saveAttempts).toBe(2);
 });
 
 test('admin checkbox updates access to one content at a time', async () => {
