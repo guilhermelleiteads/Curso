@@ -159,4 +159,10 @@ test("restricts the users list to configured administrators", async (context) =>
   const updatedSession = await regularUser.get("/api/auth/session").expect(200);
   assert.equal(updatedSession.body.user.contentReleased, true);
   assert.deepEqual(updatedSession.body.user.contentAccess, listedUser.contentAccess);
+
+  const freshLogin = await request(app).post("/api/auth/login").send({
+    email: "aluno@example.com",
+    password: "senha-segura-1",
+  }).expect(200);
+  assert.deepEqual(freshLogin.body.user.contentAccess, listedUser.contentAccess);
 });

@@ -37,6 +37,7 @@ SET universo_mecanica_released = TRUE,
 	gl250_released = TRUE,
 	d800_released = TRUE
 WHERE content_released = TRUE
+;
 
 UPDATE public.users SET content_released = FALSE WHERE content_released = TRUE;
 

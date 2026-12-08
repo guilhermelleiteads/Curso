@@ -391,7 +391,15 @@ function createApp(options = {}) {
     }
 
     await createSession(response, account.id);
-    return response.json({ user: withAdminStatus({ id: account.id, name: account.name, email: account.email }) });
+    return response.json({ user: withAdminStatus({
+      id: account.id,
+      name: account.name,
+      email: account.email,
+      content_released: account.content_released,
+      universo_mecanica_released: account.universo_mecanica_released,
+      gl250_released: account.gl250_released,
+      d800_released: account.d800_released,
+    }) });
   });
 
   app.get("/api/auth/session", async (request, response) => {
