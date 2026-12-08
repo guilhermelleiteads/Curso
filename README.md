@@ -35,6 +35,8 @@ O backend cria `banco/data/platform.sqlite` automaticamente. A tabela `users` ma
 
 Use `DATABASE_PATH` para alterar o caminho do banco e `PORT` para alterar a porta da API.
 
+Configure `ADMIN_EMAILS` no ambiente do backend com os e-mails autorizados, separados por vírgula (por exemplo, `admin@empresa.com`). Somente essas contas podem abrir a lista de usuários; a API também bloqueia contas sem essa permissão.
+
 ## Testes
 
 Frontend:

@@ -106,6 +106,14 @@ export default function App() {
   }
 
   if (screen === "users") {
+    if (!currentUser?.isAdmin) {
+      return (
+        <main role="alert">
+          <p>Acesso permitido apenas para administradores.</p>
+          <button type="button" onClick={() => setScreen("home")}>Voltar</button>
+        </main>
+      );
+    }
     return <UsersPage onBack={() => setScreen("home")} />;
   }
 

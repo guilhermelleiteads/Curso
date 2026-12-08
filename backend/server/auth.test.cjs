@@ -75,3 +75,35 @@ test("rejects malformed or incomplete registration data", async () => {
     app.locals.database.close();
   }
 });
+
+test("restricts the users list to configured administrators", async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-platform-admin-test-"));
+  const app = createApp({
+    databasePath: path.join(directory, "platform.sqlite"),
+    adminEmails: ["admin@example.com"],
+  });
+  context.after(() => {
+    app.locals.database.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const regularUser = request.agent(app);
+  const administrator = request.agent(app);
+  const regularRegistration = await regularUser.post("/api/auth/register").send({
+    name: "Aluno",
+    email: "aluno@example.com",
+    password: "senha-segura-1",
+  });
+  const adminRegistration = await administrator.post("/api/auth/register").send({
+    name: "Admin",
+    email: "ADMIN@example.com",
+    password: "senha-segura-2",
+  });
+
+  assert.equal(regularRegistration.body.user.isAdmin, false);
+  assert.equal(adminRegistration.body.user.isAdmin, true);
+  await request(app).get("/api/users").expect(401);
+  await regularUser.get("/api/users").expect(403);
+  const usersResponse = await administrator.get("/api/users").expect(200);
+  assert.equal(usersResponse.body.users.length, 2);
+});

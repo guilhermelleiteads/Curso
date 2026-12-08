@@ -249,6 +249,16 @@ function createDatabase(options) {
 
 function createApp(options = {}) {
   const database = createDatabase(options);
+  const configuredAdminEmails = options.adminEmails || process.env.ADMIN_EMAILS || "";
+  const adminEmails = new Set(
+    (Array.isArray(configuredAdminEmails) ? configuredAdminEmails : configuredAdminEmails.split(","))
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const withAdminStatus = (user) => ({
+    ...user,
+    isAdmin: adminEmails.has(user.email.toLowerCase()),
+  });
 
   const app = express();
   app.use(cors({
@@ -269,7 +279,7 @@ function createApp(options = {}) {
       FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?
     `).get(hashToken(token), Date.now());
-    return user || null;
+    return user ? withAdminStatus(user) : null;
   }
 
   async function createSession(response, userId) {
@@ -292,7 +302,7 @@ function createApp(options = {}) {
       const passwordHash = await hashPassword(password, salt);
       const result = await database.prepare("INSERT INTO users (name, email, password_salt, password_hash) VALUES (?, ?, ?, ?)")
         .run(name, email, salt, passwordHash);
-      const user = { id: Number(result.lastInsertRowid), name, email };
+      const user = withAdminStatus({ id: Number(result.lastInsertRowid), name, email });
       await createSession(response, user.id);
       return response.status(201).json({ user });
     } catch (error) {
@@ -320,7 +330,7 @@ function createApp(options = {}) {
     }
 
     await createSession(response, account.id);
-    return response.json({ user: { id: account.id, name: account.name, email: account.email } });
+    return response.json({ user: withAdminStatus({ id: account.id, name: account.name, email: account.email }) });
   });
 
   app.get("/api/auth/session", async (request, response) => {
@@ -333,6 +343,7 @@ function createApp(options = {}) {
   app.get("/api/users", async (request, response) => {
     const currentUser = await getUserFromRequest(request);
     if (!currentUser) return response.status(401).json({ error: "Faça login para visualizar os usuários." });
+    if (!currentUser.isAdmin) return response.status(403).json({ error: "Acesso permitido apenas para administradores." });
 
     const users = await database.prepare(`
       SELECT id, name, email, created_at

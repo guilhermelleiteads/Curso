@@ -14,13 +14,15 @@ function apiResponse(status, data = {}) {
 
 beforeEach(() => {
   global.fetch = jest.fn((url, options = {}) => {
-    if (url === '/api/auth/login') {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') {
       const body = JSON.parse(options.body || '{}');
       return body.email === existingUser.email && body.password === 'senha-segura'
         ? apiResponse(200, { user: existingUser })
         : apiResponse(401, { error: 'E-mail ou senha inválidos.' });
     }
-    if (url === '/api/auth/logout') return apiResponse(204);
+    if (requestPath === '/api/auth/logout') return apiResponse(204);
+    if (requestPath === '/api/users') return apiResponse(200, { users: [] });
     return apiResponse(500, { error: 'Erro inesperado no teste.' });
   });
 });
@@ -48,7 +50,7 @@ test('rejects sign-in when the account does not exist', async () => {
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/e-mail ou senha inválidos/i);
-  expect(global.fetch).toHaveBeenLastCalledWith('/api/auth/login', expect.objectContaining({
+  expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/api\/auth\/login$/), expect.objectContaining({
     method: 'POST',
     body: JSON.stringify({ email: 'aluno@example.com', password: 'senha-segura' }),
   }));
@@ -57,10 +59,11 @@ test('rejects sign-in when the account does not exist', async () => {
 test('registers a profile through the API and enters the platform', async () => {
   const registeredUser = { id: 2, name: 'Maria Silva', email: 'maria@example.com' };
   global.fetch.mockImplementation((url, options = {}) => {
-    if (url === '/api/auth/session') return apiResponse(401);
-    if (url === '/api/auth/register') return apiResponse(201, { user: registeredUser });
-    if (url === '/api/auth/logout') return apiResponse(204);
-    if (url === '/api/auth/login') {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/session') return apiResponse(401);
+    if (requestPath === '/api/auth/register') return apiResponse(201, { user: registeredUser });
+    if (requestPath === '/api/auth/logout') return apiResponse(204);
+    if (requestPath === '/api/auth/login') {
       const body = JSON.parse(options.body);
       return body.password === 'senha-segura'
         ? apiResponse(200, { user: registeredUser })
@@ -79,7 +82,7 @@ test('registers a profile through the API and enters the platform', async () => 
   fireEvent.click(screen.getByRole('button', { name: /criar cadastro/i }));
 
   expect(await screen.findByText(/olá, maria silva/i)).toBeInTheDocument();
-  expect(global.fetch).toHaveBeenCalledWith('/api/auth/register', expect.objectContaining({
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/auth\/register$/), expect.objectContaining({
     method: 'POST',
     body: JSON.stringify({ name: 'Maria Silva', email: 'maria@example.com', password: 'senha-segura' }),
   }));
@@ -100,6 +103,7 @@ test('renders the initial menu with course and questionnaires cards', async () =
   render(<App />);
   await enterPlatform();
   expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^usuários$/i })).not.toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /acessar curso/i })).toHaveLength(2);
   expect(screen.getByRole('button', { name: /acessar introdução/i })).toBeInTheDocument();
   expect(screen.getByRole('img', { name: /evolução da mecânica/i })).toHaveAttribute(
@@ -114,7 +118,7 @@ test('signs out and returns to the access page', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^sair$/i }));
 
   expect(await screen.findByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
-  expect(global.fetch).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST' }));
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/auth\/logout$/), expect.objectContaining({ method: 'POST' }));
 });
 
 test('opens the ROMI course menu from its card', async () => {
