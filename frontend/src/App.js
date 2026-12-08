@@ -136,7 +136,7 @@ export default function App() {
         }}
         onOpenGl250Course={() => {
           setSelectedCourse({
-            title: "🎓 Curso Centro de Torneamento ROMI GL250",
+            title: "⚙️ Curso Centro de Torneamento ROMI GL250",
             quizzes: gl250Quizzes,
           });
           setScreen("menu");

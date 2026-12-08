@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
+import gl250Quizzes from './content/gl250';
 import universeQuizzes from './content/universo-mecanica';
 
 const existingUser = { id: 1, name: 'Aluno', email: 'aluno@example.com' };
@@ -147,6 +148,17 @@ test('opens the GL250 course and lists quizzes 1 to 9', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: /iniciar quiz/i }));
   expect(screen.getByText(/no sistema de coordenadas da linha gl/i)).toBeInTheDocument();
+
+  const firstQuiz = gl250Quizzes[0];
+  firstQuiz.questions.forEach((question, index) => {
+    fireEvent.click(screen.getByRole('button', { name: question.options[question.answer], exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: index === firstQuiz.questions.length - 1 ? /finalizar/i : /próxima/i }));
+  });
+
+  expect(screen.getByRole('heading', { name: /resultado final/i })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /voltar ao menu/i }));
+  fireEvent.click(screen.getByRole('button', { name: /menu inicial/i }));
+  expect(await screen.findByText(/1\/9 · 11%/i)).toBeInTheDocument();
 });
 
 test('lists and opens D800 quizzes 4 to 7 and parameters', async () => {
