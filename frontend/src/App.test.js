@@ -472,7 +472,12 @@ test('admin checkbox updates access to one content at a time', async () => {
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
     if (requestPath === `/api/users/${listedUser.id}/content` && options.method === 'PATCH') {
-      return apiResponse(200, { id: listedUser.id, contentReleased: true });
+      return apiResponse(200, {
+        id: listedUser.id,
+        contentKey: 'universoMecanica',
+        contentReleased: true,
+        contentAccess: { universoMecanica: true, gl250: false, d800: false },
+      });
     }
     if (requestPath === '/api/users') return apiResponse(200, { users: [listedUser] });
     return apiResponse(404);
@@ -487,4 +492,29 @@ test('admin checkbox updates access to one content at a time', async () => {
     method: 'PATCH',
     body: JSON.stringify({ contentKey: 'universoMecanica', contentReleased: true }),
   }));
+});
+
+test('does not show a release as saved when the API does not confirm the individual permission', async () => {
+  const listedUser = {
+    id: 12,
+    name: 'Aluno antigo',
+    email: 'antigo@example.com',
+    contentAccess: { universoMecanica: false, gl250: false, d800: false },
+    isAdmin: false,
+  };
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === `/api/users/${listedUser.id}/content` && options.method === 'PATCH') {
+      return apiResponse(200, { id: listedUser.id, contentReleased: true });
+    }
+    if (requestPath === '/api/users') return apiResponse(200, { users: [listedUser] });
+    return apiResponse(404);
+  });
+  render(<UsersPage onBack={jest.fn()} />);
+
+  const accessCheckbox = await screen.findByRole('checkbox', { name: /universo da mecânica liberado para aluno antigo/i });
+  fireEvent.click(accessCheckbox);
+
+  expect(await screen.findByText(/api publicada não confirmou a liberação individual/i)).toBeInTheDocument();
+  expect(accessCheckbox).not.toBeChecked();
 });

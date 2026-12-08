@@ -50,10 +50,13 @@ export default function UsersPage({ onBack }) {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Não foi possível atualizar o acesso ao conteúdo.");
+      if (result.contentKey !== contentKey || typeof result.contentAccess?.[contentKey] !== "boolean") {
+        throw new Error("A API publicada não confirmou a liberação individual. Atualize/republique o backend e tente novamente.");
+      }
 
       setUsers((current) => current.map((item) => (
         item.id === user.id
-          ? { ...item, contentAccess: { ...item.contentAccess, [contentKey]: result.contentReleased } }
+          ? { ...item, contentAccess: { ...item.contentAccess, ...result.contentAccess } }
           : item
       )));
     } catch (requestError) {

@@ -496,19 +496,27 @@ function createApp(options = {}) {
     if (!targetUser) return response.status(404).json({ error: "Usuário não encontrado." });
     const releasedValue = database.dialect === "sqlite" ? Number(contentReleased) : contentReleased;
     if (contentKey) {
-      await database.prepare(`UPDATE users SET ${CONTENT_COLUMNS[contentKey]} = ? WHERE id = ?`)
+      const update = await database.prepare(`UPDATE users SET ${CONTENT_COLUMNS[contentKey]} = ? WHERE id = ?`)
         .run(releasedValue, userId);
+      if (!update.changes) return response.status(404).json({ error: "Usuário não encontrado ou alteração não persistida." });
+      const updatedUser = await database.prepare(`SELECT id, email, content_released,
+        universo_mecanica_released, gl250_released, d800_released FROM users WHERE id = ?`)
+        .get(userId);
+      const contentAccess = withAdminStatus(updatedUser).contentAccess;
+      return response.json({
+        id: userId,
+        contentKey,
+        contentReleased: contentAccess[contentKey],
+        contentAccess,
+      });
     } else {
-      await database.prepare("UPDATE users SET content_released = ? WHERE id = ?")
+      const update = await database.prepare("UPDATE users SET content_released = ? WHERE id = ?")
         .run(releasedValue, userId);
+      if (!update.changes) return response.status(404).json({ error: "Usuário não encontrado ou alteração não persistida." });
       for (const column of Object.values(CONTENT_COLUMNS)) {
-        await database.prepare(`UPDATE users SET ${column} = ? WHERE id = ?`).run(releasedValue, userId);
+        const contentUpdate = await database.prepare(`UPDATE users SET ${column} = ? WHERE id = ?`).run(releasedValue, userId);
+        if (!contentUpdate.changes) return response.status(404).json({ error: "Usuário não encontrado ou alteração não persistida." });
       }
-    }
-    if (contentKey) {
-      const contentAccess = withAdminStatus(targetUser).contentAccess;
-      contentAccess[contentKey] = withAdminStatus(targetUser).isAdmin || contentReleased;
-      return response.json({ id: userId, contentKey, contentReleased, contentAccess });
     }
     return response.json({ id: userId, contentReleased });
   });
