@@ -76,6 +76,49 @@ test("rejects malformed or incomplete registration data", async () => {
   }
 });
 
+test("persists public signup course requests in the requested columns without granting access", async () => {
+  const app = createApp({ databasePath: ":memory:" });
+  try {
+    const registration = await request(app).post("/api/auth/register").send({
+      name: "Aluno solicitante",
+      email: "solicitante@example.com",
+      password: "senha-segura-1",
+      requestedCourses: {
+        gl250: true,
+        d800: true,
+        "universo-mecanica": true,
+      },
+    }).expect(201);
+
+    const storedCourses = app.locals.database.prepare(`
+      SELECT universo_mecanica_requested, gl250_requested, d800_requested,
+        universo_mecanica_released, gl250_released, d800_released
+      FROM users WHERE id = ?
+    `).get(registration.body.user.id);
+
+    assert.deepEqual(storedCourses, {
+      universo_mecanica_requested: 1,
+      gl250_requested: 1,
+      d800_requested: 1,
+      universo_mecanica_released: 0,
+      gl250_released: 0,
+      d800_released: 0,
+    });
+    assert.deepEqual(registration.body.user.requestedCourses, {
+      universoMecanica: true,
+      gl250: true,
+      d800: true,
+    });
+    assert.deepEqual(registration.body.user.contentAccess, {
+      universoMecanica: false,
+      gl250: false,
+      d800: false,
+    });
+  } finally {
+    app.locals.database.close();
+  }
+});
+
 test("creates quiz result storage with per-user quiz uniqueness and valid score checks", async () => {
   const app = createApp({ databasePath: ":memory:" });
   try {
