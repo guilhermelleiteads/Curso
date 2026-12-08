@@ -471,22 +471,31 @@ test("restricts the users list to configured administrators", async (context) =>
     contentAccess: { universoMecanica: true, gl250: false, d800: true },
   }).expect(201);
   assert.deepEqual(createdUserResponse.body.user.contentAccess, {
-    universoMecanica: true,
+    universoMecanica: false,
     gl250: false,
-    d800: true,
+    d800: false,
   });
   const createdUserId = createdUserResponse.body.user.id;
   const persistedPermissions = app.locals.database.prepare(`
     SELECT universo_mecanica_released, gl250_released, d800_released FROM users WHERE id = ?
   `).get(createdUserId);
   assert.deepEqual(persistedPermissions, {
-    universo_mecanica_released: 1,
+    universo_mecanica_released: 0,
     gl250_released: 0,
-    d800_released: 1,
+    d800_released: 0,
   });
   const createdUserList = await administrator.get("/api/users").expect(200);
   assert.deepEqual(createdUserList.body.users.find((user) => user.id === createdUserId).contentAccess, {
-    universoMecanica: true,
+    universoMecanica: false,
+    gl250: false,
+    d800: false,
+  });
+
+  await administrator.patch(`/api/users/${createdUserId}/content`)
+    .send({ contentKey: "d800", contentReleased: true }).expect(200);
+  const afterRelease = await administrator.get("/api/users").expect(200);
+  assert.deepEqual(afterRelease.body.users.find((user) => user.id === createdUserId).contentAccess, {
+    universoMecanica: false,
     gl250: false,
     d800: true,
   });
@@ -505,11 +514,4 @@ test("restricts the users list to configured administrators", async (context) =>
   const usersAfterDeletion = await administrator.get("/api/users").expect(200);
   assert.equal(usersAfterDeletion.body.users.some((user) => user.id === createdUserId), false);
 
-  const invalidCreate = await administrator.post("/api/users").send({
-    name: "Cadastro inválido",
-    email: "invalido@example.com",
-    password: "senha-inicial-2",
-    contentAccess: { universoMecanica: true },
-  }).expect(400);
-  assert.match(invalidCreate.body.error, /liberação válida/i);
 });

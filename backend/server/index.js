@@ -565,7 +565,6 @@ function createApp(options = {}) {
     const name = typeof request.body.name === "string" ? request.body.name.trim() : "";
     const email = typeof request.body.email === "string" ? request.body.email.trim().toLowerCase() : "";
     const password = typeof request.body.password === "string" ? request.body.password : "";
-    const contentAccess = request.body.contentAccess;
     if (
       name.length < 2
       || name.length > 120
@@ -573,30 +572,21 @@ function createApp(options = {}) {
       || email.length > 254
       || password.length < 8
       || password.length > 256
-      || !contentAccess
-      || typeof contentAccess !== "object"
-      || Array.isArray(contentAccess)
-      || Object.keys(CONTENT_COLUMNS).some((key) => typeof contentAccess[key] !== "boolean")
     ) {
-      return response.status(400).json({ error: "Informe nome, e-mail, senha (mínimo de 8 caracteres) e liberação válida para os três cursos." });
+      return response.status(400).json({ error: "Informe nome, e-mail e senha (mínimo de 8 caracteres)." });
     }
 
     try {
       const salt = crypto.randomBytes(16).toString("hex");
       const passwordHash = await hashPassword(password, salt);
       const result = await database.prepare(`
-        INSERT INTO users (
-          name, email, password_salt, password_hash,
-          universo_mecanica_released, gl250_released, d800_released
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO users (name, email, password_salt, password_hash)
+        VALUES (?, ?, ?, ?)
       `).run(
         name,
         email,
         salt,
         passwordHash,
-        database.dialect === "sqlite" ? Number(contentAccess.universoMecanica) : contentAccess.universoMecanica,
-        database.dialect === "sqlite" ? Number(contentAccess.gl250) : contentAccess.gl250,
-        database.dialect === "sqlite" ? Number(contentAccess.d800) : contentAccess.d800,
       );
       const createdUser = await database.prepare(`
         SELECT id, name, email, content_released,

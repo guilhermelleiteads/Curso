@@ -530,19 +530,29 @@ test('does not show a release as saved when the API does not confirm the individ
   expect(accessCheckbox).not.toBeChecked();
 });
 
-test('creates a new user with selected course access', async () => {
+test('creates a new user with courses blocked and releases access separately', async () => {
   const createdUser = {
     id: 21,
     name: 'Nova aluna',
     email: 'nova@example.com',
     isAdmin: false,
-    contentAccess: { universoMecanica: true, gl250: false, d800: true },
+    contentAccess: { universoMecanica: false, gl250: false, d800: false },
+    requestedCourses: { universoMecanica: false, gl250: false, d800: false },
     created_at: '2026-12-08T12:00:00.000Z',
   };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
     if (requestPath === '/api/users' && options.method === 'POST') {
       return apiResponse(201, { user: createdUser });
+    }
+    if (requestPath === `/api/users/${createdUser.id}/content` && options.method === 'PATCH') {
+      return apiResponse(200, {
+        id: createdUser.id,
+        contentKey: 'd800',
+        contentReleased: true,
+        contentAccess: { universoMecanica: false, gl250: false, d800: true },
+        requestedCourses: { universoMecanica: false, gl250: false, d800: false },
+      });
     }
     if (requestPath === '/api/users') return apiResponse(200, { users: [] });
     return apiResponse(404);
@@ -552,23 +562,28 @@ test('creates a new user with selected course access', async () => {
   fireEvent.change(screen.getByLabelText(/^nome$/i), { target: { value: createdUser.name } });
   fireEvent.change(screen.getByLabelText(/^e-mail$/i), { target: { value: createdUser.email } });
   fireEvent.change(screen.getByLabelText(/senha inicial/i), { target: { value: 'senha-inicial-1' } });
-  fireEvent.click(screen.getByRole('checkbox', { name: /universo da mecânica$/i }));
-  fireEvent.click(screen.getByRole('checkbox', { name: /romi d800$/i }));
   fireEvent.click(screen.getByRole('button', { name: /^criar usuário$/i }));
 
-  expect(await screen.findByRole('status')).toHaveTextContent(/usuário criado com as permissões selecionadas/i);
+  expect(await screen.findByRole('status')).toHaveTextContent(/cursos bloqueados/i);
   expect(screen.getByText('nova@example.com')).toBeInTheDocument();
-  expect(screen.getByRole('checkbox', { name: /universo da mecânica liberado para nova aluna/i })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /universo da mecânica liberado para nova aluna/i })).not.toBeChecked();
   expect(screen.getByRole('checkbox', { name: /romi gl250 liberado para nova aluna/i })).not.toBeChecked();
-  expect(screen.getByRole('checkbox', { name: /romi d800 liberado para nova aluna/i })).toBeChecked();
+  const d800AccessCheckbox = screen.getByRole('checkbox', { name: /romi d800 liberado para nova aluna/i });
+  expect(d800AccessCheckbox).not.toBeChecked();
   expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/users$/), expect.objectContaining({
     method: 'POST',
     body: JSON.stringify({
       name: 'Nova aluna',
       email: 'nova@example.com',
       password: 'senha-inicial-1',
-      contentAccess: { universoMecanica: true, gl250: false, d800: true },
     }),
+  }));
+
+  fireEvent.click(d800AccessCheckbox);
+  await waitFor(() => expect(d800AccessCheckbox).toBeChecked());
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/users\/21\/content$/), expect.objectContaining({
+    method: 'PATCH',
+    body: JSON.stringify({ contentKey: 'd800', contentReleased: true }),
   }));
 });
 

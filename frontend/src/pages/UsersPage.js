@@ -14,12 +14,7 @@ export default function UsersPage({ onBack }) {
   const [deletingIds, setDeletingIds] = useState(() => new Set());
   const [creating, setCreating] = useState(false);
   const [createMessage, setCreateMessage] = useState("");
-  const [newUser, setNewUser] = useState({
-    name: "",
-    email: "",
-    password: "",
-    contentAccess: { universoMecanica: false, gl250: false, d800: false },
-  });
+  const [newUser, setNewUser] = useState({ name: "", email: "", password: "" });
 
   useEffect(() => {
     let active = true;
@@ -100,7 +95,7 @@ export default function UsersPage({ onBack }) {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newUser),
+        body: JSON.stringify({ name: newUser.name, email: newUser.email, password: newUser.password }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Não foi possível criar o usuário.");
@@ -109,13 +104,8 @@ export default function UsersPage({ onBack }) {
       }
 
       setUsers((current) => [result.user, ...current]);
-      setNewUser({
-        name: "",
-        email: "",
-        password: "",
-        contentAccess: { universoMecanica: false, gl250: false, d800: false },
-      });
-      setCreateMessage("Usuário criado com as permissões selecionadas.");
+      setNewUser({ name: "", email: "", password: "" });
+      setCreateMessage("Usuário criado com os cursos bloqueados. Libere o acesso nos controles da lista.");
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -180,6 +170,7 @@ export default function UsersPage({ onBack }) {
 
         <form onSubmit={createUser} style={{ borderTop: "1px solid #dde4e2", borderBottom: "1px solid #dde4e2", padding: "20px 0", margin: "20px 0" }}>
           <h2 style={{ margin: "0 0 16px", fontSize: 20 }}>Criar usuário</h2>
+          <p>Os cursos começam bloqueados. Use os controles da lista para liberar cada curso depois.</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: 12, marginBottom: 16 }}>
             <label style={{ display: "grid", gap: 6 }}>
               Nome
@@ -215,24 +206,6 @@ export default function UsersPage({ onBack }) {
               />
             </label>
           </div>
-          <fieldset style={{ border: 0, padding: 0, margin: "0 0 16px" }}>
-            <legend style={{ fontWeight: 700, marginBottom: 8 }}>Cursos liberados</legend>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 24px" }}>
-              {contentOptions.map(({ key, label }) => (
-                <label key={key} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                  <input
-                    type="checkbox"
-                    checked={newUser.contentAccess[key]}
-                    onChange={(event) => setNewUser((current) => ({
-                      ...current,
-                      contentAccess: { ...current.contentAccess, [key]: event.target.checked },
-                    }))}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
           <button type="submit" disabled={creating} style={{ padding: "10px 16px", border: 0, borderRadius: 6, background: "#1976d2", color: "white", cursor: creating ? "wait" : "pointer" }}>
             {creating ? "Criando..." : "Criar usuário"}
           </button>
