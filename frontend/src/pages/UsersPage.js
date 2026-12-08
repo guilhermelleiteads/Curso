@@ -5,6 +5,7 @@ export default function UsersPage({ onBack }) {
   const [users, setUsers] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [savingIds, setSavingIds] = useState(() => new Set());
 
   useEffect(() => {
     let active = true;
@@ -29,6 +30,34 @@ export default function UsersPage({ onBack }) {
       active = false;
     };
   }, []);
+
+  const updateContentAccess = async (user, contentReleased) => {
+    setError("");
+    setSavingIds((current) => new Set(current).add(user.id));
+
+    try {
+      const response = await fetch(apiUrl(`/api/users/${user.id}/content`), {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentReleased }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Não foi possível atualizar o acesso ao conteúdo.");
+
+      setUsers((current) => current.map((item) => (
+        item.id === user.id ? { ...item, contentReleased: result.contentReleased } : item
+      )));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSavingIds((current) => {
+        const next = new Set(current);
+        next.delete(user.id);
+        return next;
+      });
+    }
+  };
 
   const formatDate = (value) => {
     if (!value) return "—";
@@ -57,7 +86,7 @@ export default function UsersPage({ onBack }) {
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr>
-                  {["ID", "Nome", "E-mail", "Cadastro"].map((heading) => (
+                  {["ID", "Nome", "E-mail", "Cadastro", "Conteúdo liberado"].map((heading) => (
                     <th key={heading} style={{ textAlign: "left", borderBottom: "2px solid #dde4e2", padding: "12px 10px" }}>{heading}</th>
                   ))}
                 </tr>
@@ -69,6 +98,17 @@ export default function UsersPage({ onBack }) {
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{user.name}</td>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{user.email}</td>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{formatDate(user.created_at)}</td>
+                    <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>
+                      <label style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(user.contentReleased)}
+                          disabled={Boolean(user.isAdmin) || savingIds.has(user.id)}
+                          onChange={(event) => updateContentAccess(user, event.target.checked)}
+                        />
+                        {user.isAdmin ? "Administrador" : user.contentReleased ? "Liberado" : "Bloqueado"}
+                      </label>
+                    </td>
                   </tr>
                 ))}
               </tbody>

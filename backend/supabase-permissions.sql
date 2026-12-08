@@ -1,5 +1,8 @@
 -- Execute no Supabase SQL Editor.
 
+ALTER TABLE public.users
+ADD COLUMN IF NOT EXISTS content_released BOOLEAN NOT NULL DEFAULT FALSE;
+
 GRANT USAGE, SELECT ON SEQUENCE public.users_id_seq TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.users TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.sessions TO service_role;

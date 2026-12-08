@@ -101,9 +101,22 @@ test("restricts the users list to configured administrators", async (context) =>
   });
 
   assert.equal(regularRegistration.body.user.isAdmin, false);
+  assert.equal(regularRegistration.body.user.contentReleased, false);
   assert.equal(adminRegistration.body.user.isAdmin, true);
   await request(app).get("/api/users").expect(401);
   await regularUser.get("/api/users").expect(403);
+  await regularUser.patch(`/api/users/${regularRegistration.body.user.id}/content`)
+    .send({ contentReleased: true }).expect(403);
+
+  await administrator.patch(`/api/users/${regularRegistration.body.user.id}/content`)
+    .send({ contentReleased: true }).expect(200, {
+      id: regularRegistration.body.user.id,
+      contentReleased: true,
+    });
   const usersResponse = await administrator.get("/api/users").expect(200);
   assert.equal(usersResponse.body.users.length, 2);
+  assert.equal(usersResponse.body.users.find((user) => user.id === regularRegistration.body.user.id).contentReleased, true);
+
+  const updatedSession = await regularUser.get("/api/auth/session").expect(200);
+  assert.equal(updatedSession.body.user.contentReleased, true);
 });

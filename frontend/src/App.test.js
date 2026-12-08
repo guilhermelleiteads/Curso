@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import gl250Quizzes from './content/gl250';
 import universeQuizzes from './content/universo-mecanica';
+import UsersPage from './pages/UsersPage';
 
-const existingUser = { id: 1, name: 'Aluno', email: 'aluno@example.com' };
+const existingUser = { id: 1, name: 'Aluno', email: 'aluno@example.com', contentReleased: true };
 
 function apiResponse(status, data = {}) {
   return Promise.resolve({
@@ -58,7 +59,7 @@ test('rejects sign-in when the account does not exist', async () => {
 });
 
 test('registers a profile through the API and enters the platform', async () => {
-  const registeredUser = { id: 2, name: 'Maria Silva', email: 'maria@example.com' };
+  const registeredUser = { id: 2, name: 'Maria Silva', email: 'maria@example.com', contentReleased: true };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
     if (requestPath === '/api/auth/session') return apiResponse(401);
@@ -206,4 +207,44 @@ test('shows the matching video in every mechanics lesson', async () => {
     expect(screen.getByTitle(quiz.title)).toHaveAttribute('src', quiz.src);
     fireEvent.click(screen.getByRole('button', { name: /voltar/i }));
   });
+});
+
+test('keeps course content locked until an administrator releases it', async () => {
+  const lockedUser = { ...existingUser, contentReleased: false };
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') return apiResponse(200, { user: lockedUser });
+    if (requestPath === '/api/auth/logout') return apiResponse(204);
+    return apiResponse(404);
+  });
+  render(<App />);
+
+  fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: lockedUser.email } });
+  fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
+  fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
+
+  expect(await screen.findByRole('heading', { name: /acesso ao conteúdo pendente/i })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /acessar curso/i })).not.toBeInTheDocument();
+});
+
+test('admin checkbox sends content release updates', async () => {
+  const listedUser = { id: 9, name: 'Aluno', email: 'novo@example.com', contentReleased: false, isAdmin: false };
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === `/api/users/${listedUser.id}/content` && options.method === 'PATCH') {
+      return apiResponse(200, { id: listedUser.id, contentReleased: true });
+    }
+    if (requestPath === '/api/users') return apiResponse(200, { users: [listedUser] });
+    return apiResponse(404);
+  });
+  render(<UsersPage onBack={jest.fn()} />);
+
+  const accessCheckbox = await screen.findByRole('checkbox', { name: /bloqueado/i });
+  fireEvent.click(accessCheckbox);
+
+  expect(await screen.findByText('Liberado')).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/api\/users\/9\/content$/), expect.objectContaining({
+    method: 'PATCH',
+    body: JSON.stringify({ contentReleased: true }),
+  }));
 });

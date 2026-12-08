@@ -117,6 +117,16 @@ export default function App() {
     return <UsersPage onBack={() => setScreen("home")} />;
   }
 
+  if (!currentUser?.isAdmin && !currentUser?.contentReleased) {
+    return (
+      <main role="main" style={{ minHeight: "100vh", display: "grid", placeContent: "center", gap: 16, padding: 24, textAlign: "center" }}>
+        <h1>Acesso ao conteúdo pendente</h1>
+        <p>Sua conta foi criada. Aguarde a liberação do conteúdo pelo administrador.</p>
+        <button type="button" onClick={logout}>Sair</button>
+      </main>
+    );
+  }
+
   if (screen === "home") {
     return (
       <HomePage
