@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import quizzes from "./content/d800";
 import gl250Quizzes from "./content/gl250";
 import universeQuizzes from "./content/universo-mecanica";
@@ -41,18 +41,20 @@ function readStoredScores() {
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
-  const [isCheckingSession, setIsCheckingSession] = useState(false);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [started, setStarted] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState({});
   const [finished, setFinished] = useState(false);
   const [progressLoadError, setProgressLoadError] = useState("");
+  const [accessRequestError, setAccessRequestError] = useState("");
   const [resultSaveStatus, setResultSaveStatus] = useState("idle");
   const [resultSaveError, setResultSaveError] = useState("");
   const [pendingResult, setPendingResult] = useState(null);
-  const [screen, setScreen] = useState("auth");
+  const [screen, setScreen] = useState("home");
   const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [pendingCourseKey, setPendingCourseKey] = useState(null);
   const [quizScores, setQuizScores] = useState(readStoredScores);
   const hasGranularAccess = currentUser?.contentAccess && typeof currentUser.contentAccess === "object";
   const contentAccess = Object.fromEntries(["universoMecanica", "gl250", "d800"].map((contentKey) => [
@@ -86,7 +88,7 @@ export default function App() {
     }
   };
 
-  const migrateLegacyProgress = async (user, localScores, serverResults) => {
+  const migrateLegacyProgress = useCallback(async (user, localScores, serverResults) => {
     const userPrefixes = [...new Set([user?.id, user?.email].filter(Boolean).map((value) => `${value}:`))];
     const serverResultsByQuiz = new Map(serverResults.map((item) => [`${item.courseKey}:${item.quizId}`, item]));
     const issues = [];
@@ -168,9 +170,9 @@ export default function App() {
     return issues.length
       ? `Não foi possível migrar ${issues.length} resultado(s) local(is). Primeira causa: ${issues[0]}. O cache foi mantido.`
       : "";
-  };
+  }, []);
 
-  const loadProgress = async (user) => {
+  const loadProgress = useCallback(async (user) => {
     setProgressLoadError("");
     try {
       const response = await fetch(apiUrl("/api/results"), { credentials: "include" });
@@ -203,7 +205,31 @@ export default function App() {
     } catch (requestError) {
       setProgressLoadError(requestError.message);
     }
-  };
+  }, [migrateLegacyProgress]);
+
+  useEffect(() => {
+    let active = true;
+
+    const restoreSession = async () => {
+      try {
+        const response = await fetch(apiUrl("/api/auth/session"), { credentials: "include" });
+        if (!response.ok) return;
+        const result = await response.json().catch(() => ({}));
+        if (!active || !result.user) return;
+        setCurrentUser(result.user);
+        loadProgress(result.user);
+      } catch {
+        // Keep the learning center available when session restoration is offline.
+      } finally {
+        if (active) setIsCheckingSession(false);
+      }
+    };
+
+    restoreSession();
+    return () => {
+      active = false;
+    };
+  }, [loadProgress]);
 
   const saveResult = async (result) => {
     setResultSaveStatus("saving");
@@ -276,10 +302,83 @@ export default function App() {
     setAnswers({});
   };
 
+  const openCourse = (courseKey, user = currentUser) => {
+    const courses = {
+      universoMecanica: {
+        key: "universoMecanica",
+        title: "⚙️ Introdução - Universo da Mecânica",
+        quizzes: universeQuizzes,
+      },
+      gl250: {
+        key: "gl250",
+        title: "⚙️ Curso Centro de Torneamento ROMI GL250",
+        quizzes: gl250Quizzes,
+      },
+      d800: {
+        key: "d800",
+        title: "🎓 Curso Centro de Usinagem ROMI D800",
+        quizzes,
+      },
+    };
+    const hasCourseAccess = user?.isAdmin
+      || (user?.contentAccess && typeof user.contentAccess === "object"
+        ? user.contentAccess[courseKey]
+        : user?.contentReleased);
+
+    if (!user) {
+      setPendingCourseKey(courseKey);
+      setScreen("auth");
+      return;
+    }
+    if (!hasCourseAccess || !courses[courseKey]) return;
+
+    setPendingCourseKey(null);
+    setSelectedCourse(courses[courseKey]);
+    setScreen("menu");
+  };
+
   const completeAccess = (user) => {
     setCurrentUser(user);
-    setScreen("home");
     loadProgress(user);
+    if (pendingCourseKey) {
+      const courseKey = pendingCourseKey;
+      setPendingCourseKey(null);
+      const hasCourseAccess = user.isAdmin
+        || (user.contentAccess && typeof user.contentAccess === "object"
+          ? user.contentAccess[courseKey]
+          : user.contentReleased);
+      if (hasCourseAccess) {
+        openCourse(courseKey, user);
+        return;
+      }
+    }
+    setScreen("home");
+  };
+
+  const requestCourseAccess = async (contentKey) => {
+    setAccessRequestError("");
+    try {
+      const response = await fetch(apiUrl("/api/auth/request-access"), {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentKey }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const errorMessage = result.error
+          || (response.status === 404
+            ? "A API publicada ainda não tem a função de solicitar acesso. Atualize o serviço backend no Render e tente novamente."
+            : `A API recusou a solicitação de acesso (HTTP ${response.status}).`);
+        throw new Error(errorMessage);
+      }
+      setCurrentUser((user) => ({
+        ...user,
+        requestedCourses: { ...user.requestedCourses, ...result.requestedCourses },
+      }));
+    } catch (requestError) {
+      setAccessRequestError(requestError.message);
+    }
   };
 
   const logout = async () => {
@@ -288,8 +387,9 @@ export default function App() {
     } catch {
       // Close the local view even if the API is temporarily unavailable.
     } finally {
-    setCurrentUser(null);
-    setScreen("auth");
+      setCurrentUser(null);
+      setPendingCourseKey(null);
+      setScreen("home");
     }
   };
 
@@ -319,40 +419,22 @@ export default function App() {
         user={currentUser}
         quizScores={quizScores}
         progressLoadError={progressLoadError}
+        accessRequestError={accessRequestError}
         onRetryProgress={() => loadProgress(currentUser)}
         universeQuizzes={universeQuizzes}
         gl250Quizzes={gl250Quizzes}
         d800Quizzes={quizzes}
         contentAccess={contentAccess}
         onLogout={logout}
+        onLogin={() => {
+          setPendingCourseKey(null);
+          setScreen("auth");
+        }}
         onOpenUsers={() => setScreen("users")}
-        onOpenCourse={() => {
-          if (!contentAccess.d800) return;
-          setSelectedCourse({
-            key: "d800",
-            title: "🎓 Curso Centro de Usinagem ROMI D800",
-            quizzes,
-          });
-          setScreen("menu");
-        }}
-        onOpenGl250Course={() => {
-          if (!contentAccess.gl250) return;
-          setSelectedCourse({
-            key: "gl250",
-            title: "⚙️ Curso Centro de Torneamento ROMI GL250",
-            quizzes: gl250Quizzes,
-          });
-          setScreen("menu");
-        }}
-        onOpenQuestionnaires={() => {
-          if (!contentAccess.universoMecanica) return;
-          setSelectedCourse({
-            key: "universoMecanica",
-            title: "⚙️ Introdução - Universo da Mecânica",
-            quizzes: universeQuizzes,
-          });
-          setScreen("menu");
-        }}
+        onOpenCourse={() => openCourse("d800")}
+        onOpenGl250Course={() => openCourse("gl250")}
+        onOpenQuestionnaires={() => openCourse("universoMecanica")}
+        onRequestAccess={requestCourseAccess}
       />
     );
   }

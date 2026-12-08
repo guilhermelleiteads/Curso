@@ -9,6 +9,7 @@ const existingUser = {
   name: 'Aluno',
   email: 'aluno@example.com',
   contentReleased: true,
+  contentAccess: { universoMecanica: true, gl250: true, d800: true },
 };
 
 function apiResponse(status, data = {}) {
@@ -40,6 +41,9 @@ beforeEach(() => {
 });
 
 async function enterPlatform() {
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
+  await screen.findByRole('heading', { name: /entre na plataforma/i });
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: existingUser.email } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
@@ -54,8 +58,9 @@ test('rejects sign-in when the account does not exist', async () => {
   );
   render(<App />);
 
+  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   expect(await screen.findByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: /centro de aprendizagem/i })).not.toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: 'aluno@example.com' } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
@@ -75,7 +80,7 @@ test('registers a profile through the API and enters the platform', async () => 
     email: 'maria@example.com',
     contentReleased: false,
     contentAccess: { universoMecanica: false, gl250: false, d800: false },
-    requestedCourses: { universoMecanica: true, gl250: true, d800: true },
+    requestedCourses: { universoMecanica: false, gl250: false, d800: false },
   };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
@@ -91,6 +96,8 @@ test('registers a profile through the API and enters the platform', async () => 
     return apiResponse(404);
   });
   render(<App />);
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   await screen.findByRole('heading', { name: /entre na plataforma/i });
 
   fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
@@ -98,25 +105,26 @@ test('registers a profile through the API and enters the platform', async () => 
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: 'maria@example.com' } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.change(screen.getByLabelText(/confirme a senha/i), { target: { value: 'senha-segura' } });
-  expect(screen.getByRole('checkbox', { name: /universo da mecânica/i })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: /romi gl250/i })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: /romi d800/i })).toBeChecked();
+  expect(screen.queryByText(/solicitar acesso aos cursos/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: /romi gl250/i })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /criar cadastro/i }));
 
   expect(await screen.findByText(/olá, maria silva/i)).toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: /solicitação enviada/i })).toHaveLength(3);
+  expect(screen.getAllByRole('button', { name: /solicitar acesso/i })).toHaveLength(3);
   expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/auth\/register$/), expect.objectContaining({
     method: 'POST',
     body: JSON.stringify({
       name: 'Maria Silva',
       email: 'maria@example.com',
       password: 'senha-segura',
-      requestedCourses: { universoMecanica: true, gl250: true, d800: true },
     }),
   }));
 
   fireEvent.click(screen.getByRole('button', { name: /^sair$/i }));
-  await waitFor(() => expect(screen.getByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('button', { name: /^entrar$/i })).toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
+  await screen.findByRole('heading', { name: /entre na plataforma/i });
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: 'maria@example.com' } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-errada' } });
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
@@ -129,24 +137,51 @@ test('registers a profile through the API and enters the platform', async () => 
 
 test('renders the initial menu with course and questionnaires cards', async () => {
   render(<App />);
-  await enterPlatform();
   expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^entrar$/i })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^usuários$/i })).not.toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: /acessar curso/i })).toHaveLength(2);
-  expect(screen.getByRole('button', { name: /acessar introdução/i })).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /entrar para acessar/i })).toHaveLength(3);
   expect(screen.getByRole('img', { name: /evolução da mecânica/i })).toHaveAttribute(
     'src',
     '/images/courses/universo-mecanica.jpg'
   );
 });
 
-test('signs out and returns to the access page', async () => {
+test('signs out and returns to the public learning center', async () => {
   render(<App />);
   await enterPlatform();
   fireEvent.click(screen.getByRole('button', { name: /^sair$/i }));
 
-  expect(await screen.findByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: /^entrar$/i })).toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/auth\/logout$/), expect.objectContaining({ method: 'POST' }));
+});
+
+test('redirects a visitor to login and opens a released course after sign-in', async () => {
+  render(<App />);
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  fireEvent.click(screen.getAllByRole('button', { name: /entrar para acessar/i })[1]);
+
+  expect(await screen.findByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: existingUser.email } });
+  fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
+  fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
+
+  expect(await screen.findByRole('heading', { name: /curso centro de torneamento romi gl250/i })).toBeInTheDocument();
+});
+
+test('restores an existing session on the public learning center', async () => {
+  global.fetch.mockImplementation((url) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/session') return apiResponse(200, { user: existingUser });
+    if (requestPath === '/api/results') return apiResponse(200, { results: [] });
+    return apiResponse(404);
+  });
+  render(<App />);
+
+  expect(await screen.findByText(/olá, aluno/i)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^sair$/i })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /entre na plataforma/i })).not.toBeInTheDocument();
 });
 
 test('opens the ROMI course menu from its card', async () => {
@@ -241,7 +276,12 @@ test('shows the matching video in every mechanics lesson', async () => {
 });
 
 test('opens the learning center while unreleased courses remain locked', async () => {
-  const lockedUser = { ...existingUser, contentReleased: false };
+  const lockedUser = {
+    ...existingUser,
+    contentReleased: false,
+    contentAccess: { universoMecanica: false, gl250: false, d800: false },
+    requestedCourses: { universoMecanica: false, gl250: false, d800: false },
+  };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
     if (requestPath === '/api/auth/login') return apiResponse(200, { user: lockedUser });
@@ -250,13 +290,15 @@ test('opens the learning center while unreleased courses remain locked', async (
   });
   render(<App />);
 
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: lockedUser.email } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
 
   expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: /conteúdo não liberado/i })).toHaveLength(3);
-  expect(screen.getAllByRole('button', { name: /conteúdo não liberado/i }).every((button) => button.disabled)).toBe(true);
+  expect(screen.getAllByRole('button', { name: /solicitar acesso/i })).toHaveLength(3);
+  expect(screen.getAllByRole('button', { name: /solicitar acesso/i }).every((button) => !button.disabled)).toBe(true);
 });
 
 test('only opens the course with an individual release', async () => {
@@ -273,13 +315,67 @@ test('only opens the course with an individual release', async () => {
   });
   render(<App />);
 
+  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: partiallyReleasedUser.email } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
 
   expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: /conteúdo não liberado/i })).toHaveLength(2);
+  expect(screen.getAllByRole('button', { name: /solicitar acesso/i })).toHaveLength(2);
   expect(screen.getByRole('button', { name: /acessar curso/i })).toBeEnabled();
+});
+
+test('allows a signed-in student to request access to a locked course', async () => {
+  const lockedUser = {
+    ...existingUser,
+    contentReleased: false,
+    contentAccess: { universoMecanica: false, gl250: false, d800: false },
+    requestedCourses: { universoMecanica: false, gl250: false, d800: false },
+  };
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') return apiResponse(200, { user: lockedUser });
+    if (requestPath === '/api/auth/request-access') {
+      return apiResponse(200, {
+        contentKey: 'gl250',
+        requestedCourses: { ...lockedUser.requestedCourses, gl250: true },
+      });
+    }
+    if (requestPath === '/api/results') return apiResponse(200, { results: [] });
+    return apiResponse(404);
+  });
+  render(<App />);
+  await enterPlatform();
+
+  fireEvent.click(screen.getAllByRole('button', { name: /solicitar acesso/i })[1]);
+
+  expect(await screen.findByRole('button', { name: /solicitação enviada/i })).toBeDisabled();
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/auth\/request-access$/), expect.objectContaining({
+    method: 'PATCH',
+    body: JSON.stringify({ contentKey: 'gl250' }),
+  }));
+});
+
+test('explains when the published backend does not have the access request route', async () => {
+  const lockedUser = {
+    ...existingUser,
+    contentReleased: false,
+    contentAccess: { universoMecanica: false, gl250: false, d800: false },
+    requestedCourses: { universoMecanica: false, gl250: false, d800: false },
+  };
+  global.fetch.mockImplementation((url, options = {}) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') return apiResponse(200, { user: lockedUser });
+    if (requestPath === '/api/auth/request-access') return apiResponse(404);
+    if (requestPath === '/api/results') return apiResponse(200, { results: [] });
+    return apiResponse(404);
+  });
+  render(<App />);
+  await enterPlatform();
+  fireEvent.click(screen.getAllByRole('button', { name: /solicitar acesso/i })[1]);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/atualize o serviço backend no render/i);
 });
 
 test('loads saved progress from the server for the signed-in student', async () => {

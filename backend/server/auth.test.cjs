@@ -539,6 +539,23 @@ test("restricts the users list to configured administrators", async (context) =>
     error: "Não é permitido excluir a própria conta administrativa.",
   });
 
+  const accessRequestAgent = request.agent(app);
+  const accessRequestUser = await accessRequestAgent.post("/api/auth/register").send({
+    name: "Aluno solicitante",
+    email: "solicitante@example.com",
+    password: "senha-segura-3",
+  }).expect(201);
+  const accessRequestResponse = await accessRequestAgent.patch("/api/auth/request-access")
+    .send({ contentKey: "gl250" }).expect(200);
+  assert.deepEqual(accessRequestResponse.body, {
+    contentKey: "gl250",
+    requestedCourses: { universoMecanica: false, gl250: true, d800: false },
+  });
+  const listedRequestUser = (await administrator.get("/api/users").expect(200)).body.users
+    .find((user) => user.id === accessRequestUser.body.user.id);
+  assert.equal(listedRequestUser.requestedCourses.gl250, true);
+  await accessRequestAgent.patch("/api/auth/request-access").send({ contentKey: "invalid" }).expect(400);
+
   await administrator.patch(`/api/users/${regularRegistration.body.user.id}/content`)
     .send({ contentKey: "gl250", contentReleased: true }).expect(200, {
       id: regularRegistration.body.user.id,
@@ -548,7 +565,7 @@ test("restricts the users list to configured administrators", async (context) =>
       requestedCourses: { universoMecanica: true, gl250: false, d800: true },
     });
   const usersResponse = await administrator.get("/api/users").expect(200);
-  assert.equal(usersResponse.body.users.length, 2);
+  assert.equal(usersResponse.body.users.length, 3);
   const listedUser = usersResponse.body.users.find((user) => user.id === regularRegistration.body.user.id);
   assert.equal(listedUser.contentReleased, true);
   assert.deepEqual(listedUser.contentAccess, { universoMecanica: false, gl250: true, d800: false });

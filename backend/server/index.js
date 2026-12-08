@@ -653,6 +653,37 @@ function createApp(options = {}) {
     }
   });
 
+  app.patch("/api/auth/request-access", async (request, response) => {
+    const currentUser = await getUserFromRequest(request);
+    if (!currentUser) return response.status(401).json({ error: "Faça login para solicitar acesso ao curso." });
+
+    const { contentKey } = request.body;
+    if (!Object.hasOwn(CONTENT_COLUMNS, contentKey)) {
+      return response.status(400).json({ error: "Informe um curso válido para solicitar acesso." });
+    }
+
+    const user = await database.prepare(`SELECT id, email, content_released,
+      universo_mecanica_released, gl250_released, d800_released,
+      universo_mecanica_requested, gl250_requested, d800_requested FROM users WHERE id = ?`)
+      .get(currentUser.id);
+    if (!user) return response.status(404).json({ error: "Usuário não encontrado." });
+    if (withAdminStatus(user).contentAccess[contentKey]) {
+      return response.status(409).json({ error: "Este curso já está liberado para sua conta." });
+    }
+
+    await database.prepare(`UPDATE users SET ${REQUEST_COLUMNS[contentKey]} = ? WHERE id = ?`)
+      .run(database.dialect === "sqlite" ? 1 : true, currentUser.id);
+    const updatedUser = await database.prepare(`SELECT id, email, content_released,
+      universo_mecanica_released, gl250_released, d800_released,
+      universo_mecanica_requested, gl250_requested, d800_requested FROM users WHERE id = ?`)
+      .get(currentUser.id);
+    if (!updatedUser || !withAdminStatus(updatedUser).requestedCourses[contentKey]) {
+      return response.status(409).json({ error: "Não foi possível confirmar a solicitação de acesso." });
+    }
+
+    return response.json({ contentKey, requestedCourses: withAdminStatus(updatedUser).requestedCourses });
+  });
+
   app.patch("/api/users/:id/content", async (request, response) => {
     const currentUser = await getUserFromRequest(request);
     if (!currentUser) return response.status(401).json({ error: "Faça login para alterar o acesso ao conteúdo." });

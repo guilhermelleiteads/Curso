@@ -35,23 +35,12 @@ const courseSlides = [
   },
 ];
 
-const requestedCourseOptions = [
-  { key: "universoMecanica", label: "Universo da Mecânica" },
-  { key: "gl250", label: "ROMI GL250" },
-  { key: "d800", label: "ROMI D800" },
-];
-
 export default function AuthPage({ onAuthenticated }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [requestedCourses, setRequestedCourses] = useState({
-    universoMecanica: true,
-    gl250: true,
-    d800: true,
-  });
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -75,7 +64,7 @@ export default function AuthPage({ onAuthenticated }) {
           setError("As senhas não correspondem.");
           return;
         }
-        const user = await requestAccess("register", { name, email, password, requestedCourses });
+        const user = await requestAccess("register", { name, email, password });
         onAuthenticated(user);
       } else {
         const user = await requestAccess("login", { email, password });
@@ -212,25 +201,6 @@ export default function AuthPage({ onAuthenticated }) {
                   value={confirmation}
                 />
               </label>
-            )}
-            {isRegistering && (
-              <fieldset className="access-course-requests">
-                <legend>Solicitar acesso aos cursos</legend>
-                <p>O administrador analisará cada solicitação antes de liberar o conteúdo.</p>
-                {requestedCourseOptions.map(({ key, label }) => (
-                  <label key={key}>
-                    <input
-                      type="checkbox"
-                      checked={requestedCourses[key]}
-                      onChange={(event) => setRequestedCourses((current) => ({
-                        ...current,
-                        [key]: event.target.checked,
-                      }))}
-                    />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
             )}
             {error && (
               <p className="access-error" role="alert">

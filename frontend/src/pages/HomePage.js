@@ -4,16 +4,19 @@ import styles from "../styles";
 export default function HomePage({
   user,
   onLogout,
+  onLogin,
   onOpenCourse,
   onOpenGl250Course,
   onOpenQuestionnaires,
   onOpenUsers,
+  onRequestAccess,
   quizScores = {},
   universeQuizzes = [],
   gl250Quizzes = [],
   d800Quizzes = [],
   contentAccess = {},
   progressLoadError = "",
+  accessRequestError = "",
   onRetryProgress,
 }) {
   const userKey = user?.id || user?.email || "anonymous";
@@ -123,7 +126,7 @@ export default function HomePage({
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{ color: "#344448", fontSize: 14 }}>
-              {user?.name ? `Olá, ${user.name}` : user?.email}
+              {user?.name ? `Olá, ${user.name}` : user?.email || "Visitante"}
             </span>
             {user?.isAdmin && (
               <button
@@ -143,7 +146,7 @@ export default function HomePage({
               </button>
             )}
             <button
-              onClick={onLogout}
+              onClick={user ? onLogout : onLogin}
               style={{
                 padding: "9px 14px",
                 border: "1px solid #aeb8b5",
@@ -155,7 +158,7 @@ export default function HomePage({
               }}
               type="button"
             >
-              Sair
+              {user ? "Sair" : "Entrar"}
             </button>
           </div>
         </header>
@@ -164,6 +167,11 @@ export default function HomePage({
           <p role="alert" style={{ color: "#b42318" }}>
             Não foi possível atualizar o progresso salvo na sua conta: {progressLoadError}{" "}
             <button type="button" onClick={onRetryProgress}>Tentar carregar novamente</button>
+          </p>
+        )}
+        {accessRequestError && (
+          <p role="alert" style={{ color: "#b42318" }}>
+            Não foi possível enviar a solicitação de acesso: {accessRequestError}
           </p>
         )}
 
@@ -192,14 +200,18 @@ export default function HomePage({
             <ProgressDetails progress={universeProgress} />
             <button
               style={styles.primaryButton}
-              onClick={onOpenQuestionnaires}
-              disabled={!contentAccess.universoMecanica}
+              onClick={user && !contentAccess.universoMecanica
+                ? () => onRequestAccess("universoMecanica")
+                : onOpenQuestionnaires}
+              disabled={Boolean(user && !contentAccess.universoMecanica && user.requestedCourses?.universoMecanica)}
             >
-              {contentAccess.universoMecanica
+              {!user
+                ? "Entrar para acessar"
+                : contentAccess.universoMecanica
                 ? "Acessar introdução"
                 : user?.requestedCourses?.universoMecanica
                   ? "Solicitação enviada"
-                  : "Conteúdo não liberado"}
+                  : "Solicitar acesso"}
             </button>
           </section>
 
@@ -219,12 +231,18 @@ export default function HomePage({
             />
             <p>Quizzes sobre programação e operação de torno CNC da linha GL.</p>
             <ProgressDetails progress={gl250Progress} />
-            <button style={styles.primaryButton} onClick={onOpenGl250Course} disabled={!contentAccess.gl250}>
-              {contentAccess.gl250
+            <button
+              style={styles.primaryButton}
+              onClick={user && !contentAccess.gl250 ? () => onRequestAccess("gl250") : onOpenGl250Course}
+              disabled={Boolean(user && !contentAccess.gl250 && user.requestedCourses?.gl250)}
+            >
+              {!user
+                ? "Entrar para acessar"
+                : contentAccess.gl250
                 ? "Acessar curso"
                 : user?.requestedCourses?.gl250
                   ? "Solicitação enviada"
-                  : "Conteúdo não liberado"}
+                  : "Solicitar acesso"}
             </button>
           </section>
 
@@ -244,12 +262,18 @@ export default function HomePage({
             />
             <p>Aulas em vídeo e quizzes sobre programação e operação CNC.</p>
             <ProgressDetails progress={d800Progress} />
-            <button style={styles.primaryButton} onClick={onOpenCourse} disabled={!contentAccess.d800}>
-              {contentAccess.d800
+            <button
+              style={styles.primaryButton}
+              onClick={user && !contentAccess.d800 ? () => onRequestAccess("d800") : onOpenCourse}
+              disabled={Boolean(user && !contentAccess.d800 && user.requestedCourses?.d800)}
+            >
+              {!user
+                ? "Entrar para acessar"
+                : contentAccess.d800
                 ? "Acessar curso"
                 : user?.requestedCourses?.d800
                   ? "Solicitação enviada"
-                  : "Conteúdo não liberado"}
+                  : "Solicitar acesso"}
             </button>
           </section>
         </div>
