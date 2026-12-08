@@ -184,11 +184,11 @@ function createSupabaseRestDatabase(options) {
             return { changes: 1 };
           }
 
-          const updateMatch = normalized.match(/UPDATE users SET ([a-z_]+) = \? WHERE id = \?/);
+          const updateMatch = normalized.match(/UPDATE users SET ([a-z0-9_]+) = \? WHERE id = \?/);
           if (updateMatch && ["content_released", ...Object.values(CONTENT_COLUMNS), ...Object.values(REQUEST_COLUMNS)].includes(updateMatch[1])) {
             const [released, userId] = parameters;
-            const rows = await request(`users?id=eq.${encodeURIComponent(userId)}`, "PATCH", { [updateMatch[1]]: released }, { Prefer: "return=representation" });
-            return { changes: rows?.length || 0 };
+            await request(`users?id=eq.${encodeURIComponent(userId)}`, "PATCH", { [updateMatch[1]]: released }, { Prefer: "return=minimal" });
+            return { changes: 1 };
           }
 
           if (/DELETE FROM sessions WHERE expires_at <=/.test(normalized)) {
@@ -675,15 +675,17 @@ function createApp(options = {}) {
     if (!targetUser) return response.status(404).json({ error: "Usuário não encontrado." });
     const releasedValue = database.dialect === "sqlite" ? Number(contentReleased) : contentReleased;
     if (contentKey) {
-      const update = await database.prepare(`UPDATE users SET ${CONTENT_COLUMNS[contentKey]} = ? WHERE id = ?`)
+      await database.prepare(`UPDATE users SET ${CONTENT_COLUMNS[contentKey]} = ? WHERE id = ?`)
         .run(releasedValue, userId);
-      if (!update.changes) return response.status(404).json({ error: "Usuário não encontrado ou alteração não persistida." });
       await database.prepare(`UPDATE users SET ${REQUEST_COLUMNS[contentKey]} = ? WHERE id = ?`)
         .run(database.dialect === "sqlite" ? 0 : false, userId);
       const updatedUser = await database.prepare(`SELECT id, email, content_released,
         universo_mecanica_released, gl250_released, d800_released,
         universo_mecanica_requested, gl250_requested, d800_requested FROM users WHERE id = ?`)
         .get(userId);
+      if (!updatedUser || Boolean(updatedUser[CONTENT_COLUMNS[contentKey]]) !== contentReleased) {
+        return response.status(409).json({ error: "O banco não confirmou a liberação deste curso. Verifique as colunas *_released no Supabase e tente novamente." });
+      }
       const contentAccess = withAdminStatus(updatedUser).contentAccess;
       return response.json({
         id: userId,

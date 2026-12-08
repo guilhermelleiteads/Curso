@@ -196,6 +196,100 @@ test("sends signup course requests to Supabase REST columns", async () => {
   }
 });
 
+test("confirms GL250 and D800 releases through Supabase read-back when PATCH has no body", async () => {
+  const originalFetch = global.fetch;
+  const users = new Map();
+  const sessions = new Map();
+  let nextUserId = 1;
+
+  global.fetch = async (url, options = {}) => {
+    const parsedUrl = new URL(String(url));
+    const pathname = parsedUrl.pathname;
+    const query = parsedUrl.searchParams;
+    let rows = null;
+
+    if (pathname === "/rest/v1/users" && options.method === "POST") {
+      const payload = JSON.parse(options.body);
+      const user = {
+        id: nextUserId++,
+        content_released: false,
+        universo_mecanica_released: false,
+        gl250_released: false,
+        d800_released: false,
+        universo_mecanica_requested: false,
+        gl250_requested: false,
+        d800_requested: false,
+        ...payload,
+      };
+      users.set(user.id, user);
+      rows = [user];
+    } else if (pathname === "/rest/v1/users" && options.method === "GET") {
+      const idFilter = query.get("id");
+      rows = idFilter ? [users.get(Number(idFilter.slice(3)))].filter(Boolean) : [...users.values()];
+    } else if (pathname === "/rest/v1/users" && options.method === "PATCH") {
+      const idFilter = query.get("id");
+      const user = users.get(Number(idFilter.slice(3)));
+      if (user) Object.assign(user, JSON.parse(options.body));
+      return { ok: true, status: 204, text: async () => "" };
+    } else if (pathname === "/rest/v1/sessions" && options.method === "POST") {
+      const session = JSON.parse(options.body);
+      sessions.set(session.token_hash, session);
+      return { ok: true, status: 201, text: async () => "" };
+    } else if (pathname === "/rest/v1/sessions" && options.method === "GET") {
+      const tokenHash = query.get("token_hash")?.slice(3);
+      const session = sessions.get(tokenHash);
+      rows = session && session.expires_at > Number(query.get("expires_at")?.slice(3))
+        ? [{ user_id: session.user_id, expires_at: session.expires_at }]
+        : [];
+    } else {
+      throw new Error(`Unexpected Supabase request: ${options.method} ${url}`);
+    }
+
+    return { ok: true, status: 200, text: async () => JSON.stringify(rows) };
+  };
+
+  const app = createApp({
+    supabaseRest: true,
+    supabaseUrl: "https://example.supabase.co",
+    supabaseSecretKey: "test-service-role-key",
+    adminEmails: ["admin@example.com"],
+  });
+  try {
+    const administrator = request.agent(app);
+    const adminRegistration = await administrator.post("/api/auth/register").send({
+      name: "Admin",
+      email: "admin@example.com",
+      password: "senha-segura-1",
+    }).expect(201);
+    const studentId = nextUserId++;
+    users.set(studentId, {
+      id: studentId,
+      name: "Aluno",
+      email: "aluno@example.com",
+      content_released: false,
+      universo_mecanica_released: false,
+      gl250_released: false,
+      d800_released: false,
+      universo_mecanica_requested: false,
+      gl250_requested: false,
+      d800_requested: false,
+    });
+
+    for (const contentKey of ["gl250", "d800"]) {
+      const releaseResponse = await administrator.patch(`/api/users/${studentId}/content`)
+        .send({ contentKey, contentReleased: true });
+      assert.equal(releaseResponse.status, 200, JSON.stringify(releaseResponse.body));
+      assert.equal(releaseResponse.body.contentAccess[contentKey], true);
+    }
+    assert.equal(users.get(studentId).gl250_released, true);
+    assert.equal(users.get(studentId).d800_released, true);
+    assert.equal(adminRegistration.body.user.isAdmin, true);
+  } finally {
+    await app.locals.database.close();
+    global.fetch = originalFetch;
+  }
+});
+
 test("creates quiz result storage with per-user quiz uniqueness and valid score checks", async () => {
   const app = createApp({ databasePath: ":memory:" });
   try {
