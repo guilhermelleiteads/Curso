@@ -119,6 +119,77 @@ test("persists public signup course requests in the requested columns without gr
   }
 });
 
+test("accepts direct legacy course flags and persists them as requested courses", async () => {
+  const app = createApp({ databasePath: ":memory:" });
+  try {
+    const registration = await request(app).post("/api/auth/register").send({
+      name: "Aluno formato direto",
+      email: "direto@example.com",
+      password: "senha-segura-1",
+      gl250: true,
+      d800: true,
+      "universo-mecanica": true,
+    }).expect(201);
+
+    const requested = app.locals.database.prepare(`
+      SELECT universo_mecanica_requested, gl250_requested, d800_requested FROM users WHERE id = ?
+    `).get(registration.body.user.id);
+    assert.deepEqual(requested, {
+      universo_mecanica_requested: 1,
+      gl250_requested: 1,
+      d800_requested: 1,
+    });
+  } finally {
+    app.locals.database.close();
+  }
+});
+
+test("sends signup course requests to Supabase REST columns", async () => {
+  const originalFetch = global.fetch;
+  const supabaseCalls = [];
+  global.fetch = async (url, options = {}) => {
+    supabaseCalls.push({ url: String(url), options });
+    const isUserInsert = String(url).includes("/rest/v1/users");
+    return {
+      ok: true,
+      status: 201,
+      text: async () => isUserInsert ? JSON.stringify([{ id: 45 }]) : "",
+    };
+  };
+
+  const app = createApp({
+    supabaseRest: true,
+    supabaseUrl: "https://example.supabase.co",
+    supabaseSecretKey: "test-service-role-key",
+  });
+  try {
+    const registration = await request(app).post("/api/auth/register").send({
+      name: "Aluno Supabase",
+      email: "supabase@example.com",
+      password: "senha-segura-1",
+      requestedCourses: { universoMecanica: true, gl250: true, d800: true },
+    }).expect(201);
+
+    const userInsert = supabaseCalls.find(({ url }) => url.includes("/rest/v1/users"));
+    const userPayload = JSON.parse(userInsert.options.body);
+    assert.equal(userPayload.name, "Aluno Supabase");
+    assert.equal(userPayload.email, "supabase@example.com");
+    assert.equal(typeof userPayload.password_salt, "string");
+    assert.equal(typeof userPayload.password_hash, "string");
+    assert.equal(userPayload.universo_mecanica_requested, true);
+    assert.equal(userPayload.gl250_requested, true);
+    assert.equal(userPayload.d800_requested, true);
+    assert.deepEqual(registration.body.user.requestedCourses, {
+      universoMecanica: true,
+      gl250: true,
+      d800: true,
+    });
+  } finally {
+    app.locals.database.close();
+    global.fetch = originalFetch;
+  }
+});
+
 test("creates quiz result storage with per-user quiz uniqueness and valid score checks", async () => {
   const app = createApp({ databasePath: ":memory:" });
   try {

@@ -436,12 +436,14 @@ function createApp(options = {}) {
     const name = typeof request.body.name === "string" ? request.body.name.trim() : "";
     const email = typeof request.body.email === "string" ? request.body.email.trim().toLowerCase() : "";
     const password = typeof request.body.password === "string" ? request.body.password : "";
-    const requestedCoursesInput = request.body.requestedCourses || {};
+    const requestedCoursesInput = request.body.requestedCourses || request.body;
     const requestedCourses = {
       universoMecanica: requestedCoursesInput.universoMecanica ?? requestedCoursesInput["universo-mecanica"] ?? false,
       gl250: requestedCoursesInput.gl250 ?? false,
       d800: requestedCoursesInput.d800 ?? false,
     };
+    const hasRequestedCourses = request.body.requestedCourses !== undefined
+      || ["universoMecanica", "universo-mecanica", "gl250", "d800"].some((key) => Object.hasOwn(request.body, key));
     if (
       name.length < 2
       || name.length > 120
@@ -449,10 +451,9 @@ function createApp(options = {}) {
       || email.length > 254
       || password.length < 8
       || password.length > 256
-      || (request.body.requestedCourses !== undefined && (
-        !request.body.requestedCourses
-        || typeof request.body.requestedCourses !== "object"
-        || Array.isArray(request.body.requestedCourses)
+      || (hasRequestedCourses && (
+        typeof requestedCoursesInput !== "object"
+        || Array.isArray(requestedCoursesInput)
         || Object.values(requestedCourses).some((value) => typeof value !== "boolean")
       ))
     ) {
@@ -490,6 +491,13 @@ function createApp(options = {}) {
       if (error.code === "SQLITE_CONSTRAINT_UNIQUE" || error.code === "23505") {
         return response.status(409).json({ error: "Já existe uma conta com este e-mail." });
       }
+      if (error.code === "PGRST204" || error.code === "42703") {
+        console.error("Colunas de solicitação de cursos ausentes no banco:", error);
+        return response.status(503).json({
+          error: "O banco ainda não possui as colunas de solicitação dos cursos. Execute backend/supabase-permissions.sql no Supabase e reinicie a API.",
+        });
+      }
+      console.error("Falha ao registrar usuário:", error);
       return response.status(500).json({ error: "Não foi possível criar a conta." });
     }
   });
