@@ -37,7 +37,7 @@ Use `DATABASE_PATH` para alterar o caminho do banco e `PORT` para alterar a port
 
 Configure `ADMIN_EMAILS` no ambiente do backend com os e-mails autorizados, separados por vírgula (por exemplo, `admin@empresa.com`). Somente essas contas podem abrir a lista de usuários; a API também bloqueia contas sem essa permissão.
 
-Novas contas ficam sem acesso aos cursos até um administrador marcar `Conteúdo liberado` na página de usuários. Para Supabase, execute `backend/supabase-permissions.sql` no SQL Editor para adicionar a coluna de permissão às contas existentes. Depois que o administrador liberar o acesso, o usuário deve entrar novamente para atualizar a permissão da sessão.
+Novas contas ficam sem acesso aos cursos até um administrador liberar cada conteúdo separadamente na página de usuários. Para Supabase, execute `backend/supabase-permissions.sql` no SQL Editor para criar as permissões por conteúdo. A migração mantém os conteúdos que já estavam liberados pela configuração antiga. Depois que o administrador alterar as permissões, o usuário deve entrar novamente para atualizar a sessão.
 
 ## Testes
 

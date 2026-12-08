@@ -9,6 +9,7 @@ const { Pool } = require("pg");
 const SESSION_COOKIE = "quiz-platform-session";
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
 const PASSWORD_KEY_LENGTH = 64;
+const CONTENT_IDS = ["gl250", "d800", "universo-mecanica"];
 
 function hashPassword(password, salt) {
   return new Promise((resolve, reject) => {
@@ -96,21 +97,27 @@ function createSupabaseRestDatabase(options) {
             const [tokenHash, expiresAt] = parameters;
             const sessions = await request(`sessions?select=user_id,expires_at&token_hash=eq.${encodeURIComponent(tokenHash)}&expires_at=gt.${expiresAt}&limit=1`);
             if (!sessions?.[0]) return undefined;
-            const users = await request(`users?select=id,name,email,content_released&id=eq.${sessions[0].user_id}&limit=1`);
+            const users = await request(`users?select=id,name,email,content_access,content_released&id=eq.${sessions[0].user_id}&limit=1`);
             return users?.[0];
           }
 
           if (/FROM users WHERE email =/.test(normalized)) {
             const [email] = parameters;
-            const users = await request(`users?select=id,name,email,password_salt,password_hash,content_released&email=eq.${encodeURIComponent(email)}&limit=1`);
+            const users = await request(`users?select=id,name,email,password_salt,password_hash,content_access,content_released&email=eq.${encodeURIComponent(email)}&limit=1`);
+            return users?.[0];
+          }
+
+          if (/FROM users WHERE id =/.test(normalized)) {
+            const [userId] = parameters;
+            const users = await request(`users?select=id,email,content_access,content_released&id=eq.${encodeURIComponent(userId)}&limit=1`);
             return users?.[0];
           }
 
           return undefined;
         },
         async all() {
-          if (/SELECT id, name, email, content_released, created_at/.test(normalized)) {
-            return request("users?select=id,name,email,content_released,created_at&order=created_at.desc,id.desc");
+          if (/SELECT id, name, email, content_access, content_released, created_at/.test(normalized)) {
+            return request("users?select=id,name,email,content_access,content_released,created_at&order=created_at.desc,id.desc");
           }
           return [];
         },
@@ -127,9 +134,9 @@ function createSupabaseRestDatabase(options) {
             return { changes: 1 };
           }
 
-          if (/UPDATE users SET content_released = \? WHERE id = \?/.test(normalized)) {
-            const [contentReleased, userId] = parameters;
-            const rows = await request(`users?id=eq.${encodeURIComponent(userId)}`, "PATCH", { content_released: contentReleased }, { Prefer: "return=representation" });
+          if (/UPDATE users SET content_access = \?, content_released = \? WHERE id = \?/.test(normalized)) {
+            const [contentAccess, contentReleased, userId] = parameters;
+            const rows = await request(`users?id=eq.${encodeURIComponent(userId)}`, "PATCH", { content_access: contentAccess, content_released: contentReleased }, { Prefer: "return=representation" });
             return { changes: rows?.length || 0 };
           }
 
@@ -212,9 +219,15 @@ function createDatabase(options) {
             password_salt TEXT NOT NULL,
             password_hash TEXT NOT NULL,
             content_released BOOLEAN NOT NULL DEFAULT FALSE,
+            content_access TEXT NOT NULL DEFAULT '{}',
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
           );
           ALTER TABLE users ADD COLUMN IF NOT EXISTS content_released BOOLEAN NOT NULL DEFAULT FALSE;
+          ALTER TABLE users ADD COLUMN IF NOT EXISTS content_access TEXT NOT NULL DEFAULT '{}';
+          UPDATE users
+          SET content_access = '{"gl250":true,"d800":true,"universo-mecanica":true}'
+          WHERE content_released = TRUE AND content_access = '{}';
+          UPDATE users SET content_released = FALSE WHERE content_released = TRUE;
           CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique
             ON users (LOWER(email));
           CREATE TABLE IF NOT EXISTS sessions (
@@ -245,6 +258,7 @@ function createDatabase(options) {
       password_salt TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       content_released INTEGER NOT NULL DEFAULT 0,
+      content_access TEXT NOT NULL DEFAULT '{}',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE TABLE IF NOT EXISTS sessions (
@@ -258,6 +272,14 @@ function createDatabase(options) {
   if (!database.pragma("table_info(users)").some((column) => column.name === "content_released")) {
     database.exec("ALTER TABLE users ADD COLUMN content_released INTEGER NOT NULL DEFAULT 0");
   }
+  if (!database.pragma("table_info(users)").some((column) => column.name === "content_access")) {
+    database.exec("ALTER TABLE users ADD COLUMN content_access TEXT NOT NULL DEFAULT '{}'");
+  }
+  database.exec(`
+    UPDATE users
+    SET content_access = '{"gl250":true,"d800":true,"universo-mecanica":true}', content_released = 0
+    WHERE content_released = 1 AND content_access = '{}'
+  `);
 
   database.initialize = async () => {};
   return database;
@@ -272,12 +294,22 @@ function createApp(options = {}) {
       .filter(Boolean)
   );
   const withAdminStatus = (user) => {
-    const { content_released: contentReleased, ...publicUser } = user;
+    const { content_released: legacyContentReleased, content_access: rawContentAccess, ...publicUser } = user;
     const isAdmin = adminEmails.has(user.email.toLowerCase());
+    let contentAccess = {};
+    try {
+      contentAccess = typeof rawContentAccess === "string" ? JSON.parse(rawContentAccess) : rawContentAccess || {};
+    } catch {}
+    if (legacyContentReleased) {
+      contentAccess = Object.fromEntries(CONTENT_IDS.map((contentId) => [contentId, true]));
+    }
+    if (isAdmin) {
+      contentAccess = Object.fromEntries(CONTENT_IDS.map((contentId) => [contentId, true]));
+    }
     return {
       ...publicUser,
       isAdmin,
-      contentReleased: isAdmin || Boolean(contentReleased),
+      contentAccess,
     };
   };
 
@@ -296,7 +328,7 @@ function createApp(options = {}) {
     const token = parseCookies(request.headers.cookie)[SESSION_COOKIE];
     if (!token) return null;
     const user = await database.prepare(`
-      SELECT users.id, users.name, users.email, users.content_released
+      SELECT users.id, users.name, users.email, users.content_access, users.content_released
       FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?
     `).get(hashToken(token), Date.now());
@@ -337,7 +369,7 @@ function createApp(options = {}) {
   app.post("/api/auth/login", async (request, response) => {
     const email = typeof request.body.email === "string" ? request.body.email.trim().toLowerCase() : "";
     const password = typeof request.body.password === "string" ? request.body.password : "";
-    const account = await database.prepare("SELECT id, name, email, password_salt, password_hash, content_released FROM users WHERE email = ?")
+    const account = await database.prepare("SELECT id, name, email, password_salt, password_hash, content_access, content_released FROM users WHERE email = ?")
       .get(email);
     if (!account || password.length > 256) {
       return response.status(401).json({ error: "E-mail ou senha inválidos." });
@@ -367,7 +399,7 @@ function createApp(options = {}) {
     if (!currentUser.isAdmin) return response.status(403).json({ error: "Acesso permitido apenas para administradores." });
 
     const users = await database.prepare(`
-      SELECT id, name, email, content_released, created_at
+      SELECT id, name, email, content_access, content_released, created_at
       FROM users
       ORDER BY created_at DESC, id DESC
     `).all();
@@ -381,15 +413,21 @@ function createApp(options = {}) {
     if (!currentUser.isAdmin) return response.status(403).json({ error: "Acesso permitido apenas para administradores." });
 
     const userId = Number(request.params.id);
+    const contentId = request.body.contentId;
     const contentReleased = request.body.contentReleased;
-    if (!Number.isSafeInteger(userId) || userId < 1 || typeof contentReleased !== "boolean") {
-      return response.status(400).json({ error: "Informe um usuário e um estado de liberação válido." });
+    if (!Number.isSafeInteger(userId) || userId < 1 || !CONTENT_IDS.includes(contentId) || typeof contentReleased !== "boolean") {
+      return response.status(400).json({ error: "Informe usuário, conteúdo e estado de liberação válidos." });
     }
 
-    const result = await database.prepare("UPDATE users SET content_released = ? WHERE id = ?")
-      .run(database.dialect === "sqlite" ? Number(contentReleased) : contentReleased, userId);
+    const targetUser = await database.prepare("SELECT id, email, content_access, content_released FROM users WHERE id = ?")
+      .get(userId);
+    if (!targetUser) return response.status(404).json({ error: "Usuário não encontrado." });
+    const targetAccess = withAdminStatus(targetUser).contentAccess;
+    targetAccess[contentId] = contentReleased;
+    const result = await database.prepare("UPDATE users SET content_access = ?, content_released = ? WHERE id = ?")
+      .run(JSON.stringify(targetAccess), database.dialect === "sqlite" ? 0 : false, userId);
     if (!result.changes) return response.status(404).json({ error: "Usuário não encontrado." });
-    return response.json({ id: userId, contentReleased });
+    return response.json({ id: userId, contentId, contentReleased });
   });
 
   app.post("/api/auth/logout", async (request, response) => {

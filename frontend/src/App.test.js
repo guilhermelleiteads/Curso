@@ -4,7 +4,12 @@ import gl250Quizzes from './content/gl250';
 import universeQuizzes from './content/universo-mecanica';
 import UsersPage from './pages/UsersPage';
 
-const existingUser = { id: 1, name: 'Aluno', email: 'aluno@example.com', contentReleased: true };
+const existingUser = {
+  id: 1,
+  name: 'Aluno',
+  email: 'aluno@example.com',
+  contentAccess: { gl250: true, d800: true, 'universo-mecanica': true },
+};
 
 function apiResponse(status, data = {}) {
   return Promise.resolve({
@@ -59,7 +64,12 @@ test('rejects sign-in when the account does not exist', async () => {
 });
 
 test('registers a profile through the API and enters the platform', async () => {
-  const registeredUser = { id: 2, name: 'Maria Silva', email: 'maria@example.com', contentReleased: true };
+  const registeredUser = {
+    id: 2,
+    name: 'Maria Silva',
+    email: 'maria@example.com',
+    contentAccess: { gl250: true, d800: true, 'universo-mecanica': true },
+  };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
     if (requestPath === '/api/auth/session') return apiResponse(401);
@@ -210,7 +220,7 @@ test('shows the matching video in every mechanics lesson', async () => {
 });
 
 test('keeps course content locked until an administrator releases it', async () => {
-  const lockedUser = { ...existingUser, contentReleased: false };
+  const lockedUser = { ...existingUser, contentAccess: { gl250: true } };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
     if (requestPath === '/api/auth/login') return apiResponse(200, { user: lockedUser });
@@ -223,28 +233,30 @@ test('keeps course content locked until an administrator releases it', async () 
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
 
-  expect(await screen.findByRole('heading', { name: /acesso ao conteúdo pendente/i })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /acessar curso/i })).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /aguardando liberação/i })).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: /acessar curso/i }));
+  expect(screen.getByRole('heading', { name: /curso centro de torneamento romi gl250/i })).toBeInTheDocument();
 });
 
-test('admin checkbox sends content release updates', async () => {
-  const listedUser = { id: 9, name: 'Aluno', email: 'novo@example.com', contentReleased: false, isAdmin: false };
+test('admin checkbox sends per-content release updates', async () => {
+  const listedUser = { id: 9, name: 'Aluno', email: 'novo@example.com', contentAccess: {}, isAdmin: false };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
     if (requestPath === `/api/users/${listedUser.id}/content` && options.method === 'PATCH') {
-      return apiResponse(200, { id: listedUser.id, contentReleased: true });
+      return apiResponse(200, { id: listedUser.id, contentId: 'gl250', contentReleased: true });
     }
     if (requestPath === '/api/users') return apiResponse(200, { users: [listedUser] });
     return apiResponse(404);
   });
   render(<UsersPage onBack={jest.fn()} />);
 
-  const accessCheckbox = await screen.findByRole('checkbox', { name: /bloqueado/i });
+  const accessCheckbox = await screen.findByRole('checkbox', { name: /romi gl250 liberado para aluno/i });
   fireEvent.click(accessCheckbox);
 
-  expect(await screen.findByText('Liberado')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: /romi gl250 liberado para aluno/i })).toBeChecked());
   expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/api\/users\/9\/content$/), expect.objectContaining({
     method: 'PATCH',
-    body: JSON.stringify({ contentReleased: true }),
+    body: JSON.stringify({ contentId: 'gl250', contentReleased: true }),
   }));
 });

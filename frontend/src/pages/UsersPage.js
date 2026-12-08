@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { apiUrl } from "../api";
 
+const contents = [
+  { id: "gl250", label: "ROMI GL250" },
+  { id: "d800", label: "ROMI D800" },
+  { id: "universo-mecanica", label: "Universo da Mecânica" },
+];
+
 export default function UsersPage({ onBack }) {
   const [users, setUsers] = useState([]);
   const [error, setError] = useState("");
@@ -31,29 +37,32 @@ export default function UsersPage({ onBack }) {
     };
   }, []);
 
-  const updateContentAccess = async (user, contentReleased) => {
+  const updateContentAccess = async (user, contentId, contentReleased) => {
     setError("");
-    setSavingIds((current) => new Set(current).add(user.id));
+    const savingKey = `${user.id}:${contentId}`;
+    setSavingIds((current) => new Set(current).add(savingKey));
 
     try {
       const response = await fetch(apiUrl(`/api/users/${user.id}/content`), {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentReleased }),
+        body: JSON.stringify({ contentId, contentReleased }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Não foi possível atualizar o acesso ao conteúdo.");
 
       setUsers((current) => current.map((item) => (
-        item.id === user.id ? { ...item, contentReleased: result.contentReleased } : item
+        item.id === user.id
+          ? { ...item, contentAccess: { ...item.contentAccess, [contentId]: result.contentReleased } }
+          : item
       )));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setSavingIds((current) => {
         const next = new Set(current);
-        next.delete(user.id);
+        next.delete(savingKey);
         return next;
       });
     }
@@ -86,7 +95,7 @@ export default function UsersPage({ onBack }) {
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr>
-                  {["ID", "Nome", "E-mail", "Cadastro", "Conteúdo liberado"].map((heading) => (
+                  {["ID", "Nome", "E-mail", "Cadastro", ...contents.map((content) => content.label)].map((heading) => (
                     <th key={heading} style={{ textAlign: "left", borderBottom: "2px solid #dde4e2", padding: "12px 10px" }}>{heading}</th>
                   ))}
                 </tr>
@@ -98,17 +107,24 @@ export default function UsersPage({ onBack }) {
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{user.name}</td>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{user.email}</td>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{formatDate(user.created_at)}</td>
-                    <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>
-                      <label style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(user.contentReleased)}
-                          disabled={Boolean(user.isAdmin) || savingIds.has(user.id)}
-                          onChange={(event) => updateContentAccess(user, event.target.checked)}
-                        />
-                        {user.isAdmin ? "Administrador" : user.contentReleased ? "Liberado" : "Bloqueado"}
-                      </label>
-                    </td>
+                    {contents.map((content) => {
+                      const savingKey = `${user.id}:${content.id}`;
+                      const isReleased = Boolean(user.contentAccess?.[content.id]);
+                      return (
+                        <td key={content.id} style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>
+                          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
+                            <input
+                              type="checkbox"
+                              aria-label={`${content.label} liberado para ${user.name}`}
+                              checked={isReleased}
+                              disabled={Boolean(user.isAdmin) || savingIds.has(savingKey)}
+                              onChange={(event) => updateContentAccess(user, content.id, event.target.checked)}
+                            />
+                            {user.isAdmin ? "Admin" : isReleased ? "Liberado" : "Bloqueado"}
+                          </label>
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

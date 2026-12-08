@@ -101,22 +101,27 @@ test("restricts the users list to configured administrators", async (context) =>
   });
 
   assert.equal(regularRegistration.body.user.isAdmin, false);
-  assert.equal(regularRegistration.body.user.contentReleased, false);
+  assert.deepEqual(regularRegistration.body.user.contentAccess, {});
   assert.equal(adminRegistration.body.user.isAdmin, true);
   await request(app).get("/api/users").expect(401);
   await regularUser.get("/api/users").expect(403);
   await regularUser.patch(`/api/users/${regularRegistration.body.user.id}/content`)
-    .send({ contentReleased: true }).expect(403);
+    .send({ contentId: "gl250", contentReleased: true }).expect(403);
 
   await administrator.patch(`/api/users/${regularRegistration.body.user.id}/content`)
-    .send({ contentReleased: true }).expect(200, {
+    .send({ contentId: "gl250", contentReleased: true }).expect(200, {
       id: regularRegistration.body.user.id,
+      contentId: "gl250",
       contentReleased: true,
     });
   const usersResponse = await administrator.get("/api/users").expect(200);
   assert.equal(usersResponse.body.users.length, 2);
-  assert.equal(usersResponse.body.users.find((user) => user.id === regularRegistration.body.user.id).contentReleased, true);
+  assert.deepEqual(usersResponse.body.users.find((user) => user.id === regularRegistration.body.user.id).contentAccess, { gl250: true });
 
   const updatedSession = await regularUser.get("/api/auth/session").expect(200);
-  assert.equal(updatedSession.body.user.contentReleased, true);
+  assert.deepEqual(updatedSession.body.user.contentAccess, { gl250: true });
+  await administrator.patch(`/api/users/${regularRegistration.body.user.id}/content`)
+    .send({ contentId: "d800", contentReleased: true }).expect(200);
+  const afterSecondRelease = await regularUser.get("/api/auth/session").expect(200);
+  assert.deepEqual(afterSecondRelease.body.user.contentAccess, { gl250: true, d800: true });
 });

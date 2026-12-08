@@ -14,6 +14,7 @@ export default function HomePage({
   d800Quizzes = [],
 }) {
   const userKey = user?.id || user?.email || "anonymous";
+  const canAccess = (contentId) => Boolean(user?.isAdmin || user?.contentAccess?.[contentId]);
 
   const getCourseProgress = (courseTitle, courseQuizzes) => {
     const scores = courseQuizzes
@@ -182,9 +183,10 @@ export default function HomePage({
             <ProgressDetails progress={universeProgress} />
             <button
               style={styles.primaryButton}
+              disabled={!canAccess("universo-mecanica")}
               onClick={onOpenQuestionnaires}
             >
-              Acessar introdução
+              {canAccess("universo-mecanica") ? "Acessar introdução" : "Aguardando liberação"}
             </button>
           </section>
 
@@ -204,8 +206,8 @@ export default function HomePage({
             />
             <p>Quizzes sobre programação e operação de torno CNC da linha GL.</p>
             <ProgressDetails progress={gl250Progress} />
-            <button style={styles.primaryButton} onClick={onOpenGl250Course}>
-              Acessar curso
+            <button style={styles.primaryButton} disabled={!canAccess("gl250")} onClick={onOpenGl250Course}>
+              {canAccess("gl250") ? "Acessar curso" : "Aguardando liberação"}
             </button>
           </section>
 
@@ -225,8 +227,8 @@ export default function HomePage({
             />
             <p>Aulas em vídeo e quizzes sobre programação e operação CNC.</p>
             <ProgressDetails progress={d800Progress} />
-            <button style={styles.primaryButton} onClick={onOpenCourse}>
-              Acessar curso
+            <button style={styles.primaryButton} disabled={!canAccess("d800")} onClick={onOpenCourse}>
+              {canAccess("d800") ? "Acessar curso" : "Aguardando liberação"}
             </button>
           </section>
         </div>
