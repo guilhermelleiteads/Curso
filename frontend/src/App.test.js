@@ -219,7 +219,7 @@ test('shows the matching video in every mechanics lesson', async () => {
   });
 });
 
-test('keeps course content locked until an administrator releases it', async () => {
+test('opens the learning center while unreleased courses remain locked', async () => {
   const lockedUser = { ...existingUser, contentReleased: false };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
@@ -233,12 +233,42 @@ test('keeps course content locked until an administrator releases it', async () 
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
 
-  expect(await screen.findByRole('heading', { name: /acesso ao conteúdo pendente/i })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /acessar curso/i })).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /conteúdo não liberado/i })).toHaveLength(3);
+  expect(screen.getAllByRole('button', { name: /conteúdo não liberado/i }).every((button) => button.disabled)).toBe(true);
 });
 
-test('admin checkbox sends global content release updates', async () => {
-  const listedUser = { id: 9, name: 'Aluno', email: 'novo@example.com', contentReleased: false, isAdmin: false };
+test('only opens the course with an individual release', async () => {
+  const partiallyReleasedUser = {
+    ...existingUser,
+    contentReleased: true,
+    contentAccess: { universoMecanica: false, gl250: true, d800: false },
+  };
+  global.fetch.mockImplementation((url) => {
+    const requestPath = new URL(url, 'http://localhost').pathname;
+    if (requestPath === '/api/auth/login') return apiResponse(200, { user: partiallyReleasedUser });
+    if (requestPath === '/api/auth/logout') return apiResponse(204);
+    return apiResponse(404);
+  });
+  render(<App />);
+
+  fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: partiallyReleasedUser.email } });
+  fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
+  fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
+
+  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /conteúdo não liberado/i })).toHaveLength(2);
+  expect(screen.getByRole('button', { name: /acessar curso/i })).toBeEnabled();
+});
+
+test('admin checkbox updates access to one content at a time', async () => {
+  const listedUser = {
+    id: 9,
+    name: 'Aluno',
+    email: 'novo@example.com',
+    contentAccess: { universoMecanica: false, gl250: false, d800: false },
+    isAdmin: false,
+  };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
     if (requestPath === `/api/users/${listedUser.id}/content` && options.method === 'PATCH') {
@@ -249,12 +279,12 @@ test('admin checkbox sends global content release updates', async () => {
   });
   render(<UsersPage onBack={jest.fn()} />);
 
-  const accessCheckbox = await screen.findByRole('checkbox');
+  const accessCheckbox = await screen.findByRole('checkbox', { name: /universo da mecânica liberado para aluno/i });
   fireEvent.click(accessCheckbox);
 
-  await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked());
+  await waitFor(() => expect(accessCheckbox).toBeChecked());
   expect(global.fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/api\/users\/9\/content$/), expect.objectContaining({
     method: 'PATCH',
-    body: JSON.stringify({ contentReleased: true }),
+    body: JSON.stringify({ contentKey: 'universoMecanica', contentReleased: true }),
   }));
 });

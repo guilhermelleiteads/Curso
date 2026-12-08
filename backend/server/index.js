@@ -9,6 +9,11 @@ const { Pool } = require("pg");
 const SESSION_COOKIE = "quiz-platform-session";
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
 const PASSWORD_KEY_LENGTH = 64;
+const CONTENT_COLUMNS = {
+  universoMecanica: "universo_mecanica_released",
+  gl250: "gl250_released",
+  d800: "d800_released",
+};
 
 function hashPassword(password, salt) {
   return new Promise((resolve, reject) => {
@@ -96,27 +101,27 @@ function createSupabaseRestDatabase(options) {
             const [tokenHash, expiresAt] = parameters;
             const sessions = await request(`sessions?select=user_id,expires_at&token_hash=eq.${encodeURIComponent(tokenHash)}&expires_at=gt.${expiresAt}&limit=1`);
             if (!sessions?.[0]) return undefined;
-            const users = await request(`users?select=id,name,email,content_released&id=eq.${sessions[0].user_id}&limit=1`);
+            const users = await request(`users?select=id,name,email,content_released,universo_mecanica_released,gl250_released,d800_released&id=eq.${sessions[0].user_id}&limit=1`);
             return users?.[0];
           }
 
           if (/FROM users WHERE email =/.test(normalized)) {
             const [email] = parameters;
-            const users = await request(`users?select=id,name,email,password_salt,password_hash,content_released&email=eq.${encodeURIComponent(email)}&limit=1`);
+            const users = await request(`users?select=id,name,email,password_salt,password_hash,content_released,universo_mecanica_released,gl250_released,d800_released&email=eq.${encodeURIComponent(email)}&limit=1`);
             return users?.[0];
           }
 
           if (/FROM users WHERE id =/.test(normalized)) {
             const [userId] = parameters;
-            const users = await request(`users?select=id,email,content_released&id=eq.${encodeURIComponent(userId)}&limit=1`);
+            const users = await request(`users?select=id,email,content_released,universo_mecanica_released,gl250_released,d800_released&id=eq.${encodeURIComponent(userId)}&limit=1`);
             return users?.[0];
           }
 
           return undefined;
         },
         async all() {
-          if (/SELECT id, name, email, content_released, created_at/.test(normalized)) {
-            return request("users?select=id,name,email,content_released,created_at&order=created_at.desc,id.desc");
+          if (/SELECT id, name, email, content_released, universo_mecanica_released, gl250_released, d800_released, created_at/.test(normalized)) {
+            return request("users?select=id,name,email,content_released,universo_mecanica_released,gl250_released,d800_released,created_at&order=created_at.desc,id.desc");
           }
           return [];
         },
@@ -133,9 +138,10 @@ function createSupabaseRestDatabase(options) {
             return { changes: 1 };
           }
 
-          if (/UPDATE users SET content_released = \? WHERE id = \?/.test(normalized)) {
-            const [contentReleased, userId] = parameters;
-            const rows = await request(`users?id=eq.${encodeURIComponent(userId)}`, "PATCH", { content_released: contentReleased }, { Prefer: "return=representation" });
+          const updateMatch = normalized.match(/UPDATE users SET ([a-z_]+) = \? WHERE id = \?/);
+          if (updateMatch && ["content_released", ...Object.values(CONTENT_COLUMNS)].includes(updateMatch[1])) {
+            const [released, userId] = parameters;
+            const rows = await request(`users?id=eq.${encodeURIComponent(userId)}`, "PATCH", { [updateMatch[1]]: released }, { Prefer: "return=representation" });
             return { changes: rows?.length || 0 };
           }
 
@@ -218,9 +224,18 @@ function createDatabase(options) {
             password_salt TEXT NOT NULL,
             password_hash TEXT NOT NULL,
             content_released BOOLEAN NOT NULL DEFAULT FALSE,
+            universo_mecanica_released BOOLEAN NOT NULL DEFAULT FALSE,
+            gl250_released BOOLEAN NOT NULL DEFAULT FALSE,
+            d800_released BOOLEAN NOT NULL DEFAULT FALSE,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
           );
           ALTER TABLE users ADD COLUMN IF NOT EXISTS content_released BOOLEAN NOT NULL DEFAULT FALSE;
+          ALTER TABLE users ADD COLUMN IF NOT EXISTS universo_mecanica_released BOOLEAN NOT NULL DEFAULT FALSE;
+          ALTER TABLE users ADD COLUMN IF NOT EXISTS gl250_released BOOLEAN NOT NULL DEFAULT FALSE;
+          ALTER TABLE users ADD COLUMN IF NOT EXISTS d800_released BOOLEAN NOT NULL DEFAULT FALSE;
+          UPDATE users SET universo_mecanica_released = TRUE, gl250_released = TRUE, d800_released = TRUE
+            WHERE content_released = TRUE;
+          UPDATE users SET content_released = FALSE WHERE content_released = TRUE;
           CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique
             ON users (LOWER(email));
           CREATE TABLE IF NOT EXISTS sessions (
@@ -251,6 +266,9 @@ function createDatabase(options) {
       password_salt TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       content_released INTEGER NOT NULL DEFAULT 0,
+      universo_mecanica_released INTEGER NOT NULL DEFAULT 0,
+      gl250_released INTEGER NOT NULL DEFAULT 0,
+      d800_released INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE TABLE IF NOT EXISTS sessions (
@@ -264,6 +282,15 @@ function createDatabase(options) {
   if (!database.pragma("table_info(users)").some((column) => column.name === "content_released")) {
     database.exec("ALTER TABLE users ADD COLUMN content_released INTEGER NOT NULL DEFAULT 0");
   }
+  const userColumns = database.pragma("table_info(users)").map((column) => column.name);
+  for (const column of Object.values(CONTENT_COLUMNS)) {
+    if (!userColumns.includes(column)) database.exec(`ALTER TABLE users ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  }
+  database.exec(`
+    UPDATE users SET universo_mecanica_released = 1, gl250_released = 1, d800_released = 1
+    WHERE content_released = 1;
+    UPDATE users SET content_released = 0 WHERE content_released = 1;
+  `);
   database.initialize = async () => {};
   return database;
 }
@@ -277,12 +304,18 @@ function createApp(options = {}) {
       .filter(Boolean)
   );
   const withAdminStatus = (user) => {
-    const { content_released: contentReleased, ...publicUser } = user;
+    const { content_released: legacyContentReleased, ...publicUser } = user;
     const isAdmin = adminEmails.has(user.email.toLowerCase());
+    const contentAccess = Object.fromEntries(Object.entries(CONTENT_COLUMNS).map(([key, column]) => [
+      key,
+      isAdmin || Boolean(user[column]) || Boolean(legacyContentReleased),
+    ]));
+    for (const column of Object.values(CONTENT_COLUMNS)) delete publicUser[column];
     return {
       ...publicUser,
       isAdmin,
-      contentReleased: isAdmin || Boolean(contentReleased),
+      contentReleased: isAdmin || Object.values(contentAccess).some(Boolean),
+      contentAccess,
     };
   };
 
@@ -301,7 +334,8 @@ function createApp(options = {}) {
     const token = parseCookies(request.headers.cookie)[SESSION_COOKIE];
     if (!token) return null;
     const user = await database.prepare(`
-      SELECT users.id, users.name, users.email, users.content_released
+      SELECT users.id, users.name, users.email, users.content_released,
+        users.universo_mecanica_released, users.gl250_released, users.d800_released
       FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?
     `).get(hashToken(token), Date.now());
@@ -342,7 +376,8 @@ function createApp(options = {}) {
   app.post("/api/auth/login", async (request, response) => {
     const email = typeof request.body.email === "string" ? request.body.email.trim().toLowerCase() : "";
     const password = typeof request.body.password === "string" ? request.body.password : "";
-    const account = await database.prepare("SELECT id, name, email, password_salt, password_hash, content_released FROM users WHERE email = ?")
+    const account = await database.prepare(`SELECT id, name, email, password_salt, password_hash, content_released,
+      universo_mecanica_released, gl250_released, d800_released FROM users WHERE email = ?`)
       .get(email);
     if (!account || password.length > 256) {
       return response.status(401).json({ error: "E-mail ou senha inválidos." });
@@ -372,7 +407,7 @@ function createApp(options = {}) {
     if (!currentUser.isAdmin) return response.status(403).json({ error: "Acesso permitido apenas para administradores." });
 
     const users = await database.prepare(`
-      SELECT id, name, email, content_released, created_at
+      SELECT id, name, email, content_released, universo_mecanica_released, gl250_released, d800_released, created_at
       FROM users
       ORDER BY created_at DESC, id DESC
     `).all();
@@ -390,13 +425,31 @@ function createApp(options = {}) {
     if (!Number.isSafeInteger(userId) || userId < 1 || typeof contentReleased !== "boolean") {
       return response.status(400).json({ error: "Informe um usuário e um estado de liberação válido." });
     }
+    const contentKey = request.body.contentKey;
+    if (contentKey !== undefined && !Object.hasOwn(CONTENT_COLUMNS, contentKey)) {
+      return response.status(400).json({ error: "Informe um conteúdo válido para alterar a liberação." });
+    }
 
-    const targetUser = await database.prepare("SELECT id, email, content_released FROM users WHERE id = ?")
+    const targetUser = await database.prepare(`SELECT id, email, content_released,
+      universo_mecanica_released, gl250_released, d800_released FROM users WHERE id = ?`)
       .get(userId);
     if (!targetUser) return response.status(404).json({ error: "Usuário não encontrado." });
-    const result = await database.prepare("UPDATE users SET content_released = ? WHERE id = ?")
-      .run(database.dialect === "sqlite" ? Number(contentReleased) : contentReleased, userId);
-    if (!result.changes) return response.status(404).json({ error: "Usuário não encontrado." });
+    const releasedValue = database.dialect === "sqlite" ? Number(contentReleased) : contentReleased;
+    if (contentKey) {
+      await database.prepare(`UPDATE users SET ${CONTENT_COLUMNS[contentKey]} = ? WHERE id = ?`)
+        .run(releasedValue, userId);
+    } else {
+      await database.prepare("UPDATE users SET content_released = ? WHERE id = ?")
+        .run(releasedValue, userId);
+      for (const column of Object.values(CONTENT_COLUMNS)) {
+        await database.prepare(`UPDATE users SET ${column} = ? WHERE id = ?`).run(releasedValue, userId);
+      }
+    }
+    if (contentKey) {
+      const contentAccess = withAdminStatus(targetUser).contentAccess;
+      contentAccess[contentKey] = withAdminStatus(targetUser).isAdmin || contentReleased;
+      return response.json({ id: userId, contentKey, contentReleased, contentAccess });
+    }
     return response.json({ id: userId, contentReleased });
   });
 

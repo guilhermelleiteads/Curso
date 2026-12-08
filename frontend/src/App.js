@@ -28,6 +28,11 @@ export default function App() {
       return {};
     }
   });
+  const hasGranularAccess = currentUser?.contentAccess && typeof currentUser.contentAccess === "object";
+  const contentAccess = Object.fromEntries(["universoMecanica", "gl250", "d800"].map((contentKey) => [
+    contentKey,
+    Boolean(currentUser?.isAdmin || (hasGranularAccess ? currentUser.contentAccess[contentKey] : currentUser?.contentReleased)),
+  ]));
   const quizQuestions = selectedQuiz?.questions || [];
 
   const scoreStorageKey = selectedCourse
@@ -117,16 +122,6 @@ export default function App() {
     return <UsersPage onBack={() => setScreen("home")} />;
   }
 
-  if (!currentUser?.isAdmin && !currentUser?.contentReleased) {
-    return (
-      <main role="main" style={{ minHeight: "100vh", display: "grid", placeContent: "center", gap: 16, padding: 24, textAlign: "center" }}>
-        <h1>Acesso ao conteúdo pendente</h1>
-        <p>Sua conta foi criada. Aguarde a liberação do conteúdo pelo administrador.</p>
-        <button type="button" onClick={logout}>Sair</button>
-      </main>
-    );
-  }
-
   if (screen === "home") {
     return (
       <HomePage
@@ -135,9 +130,11 @@ export default function App() {
         universeQuizzes={universeQuizzes}
         gl250Quizzes={gl250Quizzes}
         d800Quizzes={quizzes}
+        contentAccess={contentAccess}
         onLogout={logout}
         onOpenUsers={() => setScreen("users")}
         onOpenCourse={() => {
+          if (!contentAccess.d800) return;
           setSelectedCourse({
             title: "🎓 Curso Centro de Usinagem ROMI D800",
             quizzes,
@@ -145,6 +142,7 @@ export default function App() {
           setScreen("menu");
         }}
         onOpenGl250Course={() => {
+          if (!contentAccess.gl250) return;
           setSelectedCourse({
             title: "⚙️ Curso Centro de Torneamento ROMI GL250",
             quizzes: gl250Quizzes,
@@ -152,6 +150,7 @@ export default function App() {
           setScreen("menu");
         }}
         onOpenQuestionnaires={() => {
+          if (!contentAccess.universoMecanica) return;
           setSelectedCourse({
             title: "⚙️ Introdução - Universo da Mecânica",
             quizzes: universeQuizzes,

@@ -12,6 +12,7 @@ export default function HomePage({
   universeQuizzes = [],
   gl250Quizzes = [],
   d800Quizzes = [],
+  contentAccess = {},
 }) {
   const userKey = user?.id || user?.email || "anonymous";
 
@@ -183,8 +184,9 @@ export default function HomePage({
             <button
               style={styles.primaryButton}
               onClick={onOpenQuestionnaires}
+              disabled={!contentAccess.universoMecanica}
             >
-              Acessar introdução
+              {contentAccess.universoMecanica ? "Acessar introdução" : "Conteúdo não liberado"}
             </button>
           </section>
 
@@ -204,8 +206,8 @@ export default function HomePage({
             />
             <p>Quizzes sobre programação e operação de torno CNC da linha GL.</p>
             <ProgressDetails progress={gl250Progress} />
-            <button style={styles.primaryButton} onClick={onOpenGl250Course}>
-              Acessar curso
+            <button style={styles.primaryButton} onClick={onOpenGl250Course} disabled={!contentAccess.gl250}>
+              {contentAccess.gl250 ? "Acessar curso" : "Conteúdo não liberado"}
             </button>
           </section>
 
@@ -225,8 +227,8 @@ export default function HomePage({
             />
             <p>Aulas em vídeo e quizzes sobre programação e operação CNC.</p>
             <ProgressDetails progress={d800Progress} />
-            <button style={styles.primaryButton} onClick={onOpenCourse}>
-              Acessar curso
+            <button style={styles.primaryButton} onClick={onOpenCourse} disabled={!contentAccess.d800}>
+              {contentAccess.d800 ? "Acessar curso" : "Conteúdo não liberado"}
             </button>
           </section>
         </div>

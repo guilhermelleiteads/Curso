@@ -76,6 +76,36 @@ test("rejects malformed or incomplete registration data", async () => {
   }
 });
 
+test("migrates existing global content access into all three course permissions", async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-platform-migration-test-"));
+  const databasePath = path.join(directory, "platform.sqlite");
+  let app = createApp({ databasePath });
+  context.after(() => {
+    app.locals.database.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const registration = await request.agent(app).post("/api/auth/register").send({
+    name: "Aluno legado",
+    email: "legado@example.com",
+    password: "senha-segura-1",
+  });
+  const sessionCookie = registration.headers["set-cookie"][0].split(";")[0];
+  app.locals.database.prepare("UPDATE users SET content_released = 1 WHERE id = ?")
+    .run(registration.body.user.id);
+  app.locals.database.close();
+
+  app = createApp({ databasePath });
+  const session = await request(app).get("/api/auth/session").set("Cookie", sessionCookie).expect(200);
+  assert.deepEqual(session.body.user.contentAccess, {
+    universoMecanica: true,
+    gl250: true,
+    d800: true,
+  });
+  assert.equal(app.locals.database.prepare("SELECT content_released FROM users WHERE id = ?")
+    .get(registration.body.user.id).content_released, 0);
+});
+
 test("restricts the users list to configured administrators", async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-platform-admin-test-"));
   const app = createApp({
@@ -102,6 +132,11 @@ test("restricts the users list to configured administrators", async (context) =>
 
   assert.equal(regularRegistration.body.user.isAdmin, false);
   assert.equal(regularRegistration.body.user.contentReleased, false);
+  assert.deepEqual(regularRegistration.body.user.contentAccess, {
+    universoMecanica: false,
+    gl250: false,
+    d800: false,
+  });
   assert.equal(adminRegistration.body.user.isAdmin, true);
   await request(app).get("/api/users").expect(401);
   await regularUser.get("/api/users").expect(403);
@@ -109,14 +144,19 @@ test("restricts the users list to configured administrators", async (context) =>
     .send({ contentReleased: true }).expect(403);
 
   await administrator.patch(`/api/users/${regularRegistration.body.user.id}/content`)
-    .send({ contentReleased: true }).expect(200, {
+    .send({ contentKey: "gl250", contentReleased: true }).expect(200, {
       id: regularRegistration.body.user.id,
+      contentKey: "gl250",
       contentReleased: true,
+      contentAccess: { universoMecanica: false, gl250: true, d800: false },
     });
   const usersResponse = await administrator.get("/api/users").expect(200);
   assert.equal(usersResponse.body.users.length, 2);
-  assert.equal(usersResponse.body.users.find((user) => user.id === regularRegistration.body.user.id).contentReleased, true);
+  const listedUser = usersResponse.body.users.find((user) => user.id === regularRegistration.body.user.id);
+  assert.equal(listedUser.contentReleased, true);
+  assert.deepEqual(listedUser.contentAccess, { universoMecanica: false, gl250: true, d800: false });
 
   const updatedSession = await regularUser.get("/api/auth/session").expect(200);
   assert.equal(updatedSession.body.user.contentReleased, true);
+  assert.deepEqual(updatedSession.body.user.contentAccess, listedUser.contentAccess);
 });
