@@ -71,7 +71,11 @@ export default function UsersPage({ onBack }) {
 
       setUsers((current) => current.map((item) => (
         item.id === user.id
-          ? { ...item, contentAccess: { ...item.contentAccess, ...result.contentAccess } }
+          ? {
+            ...item,
+            contentAccess: { ...item.contentAccess, ...result.contentAccess },
+            requestedCourses: { ...item.requestedCourses, ...result.requestedCourses },
+          }
           : item
       )));
     } catch (requestError) {
@@ -261,7 +265,13 @@ export default function UsersPage({ onBack }) {
                             disabled={Boolean(user.isAdmin) || savingIds.has(`${user.id}:${key}`)}
                             onChange={(event) => updateContentAccess(user, key, event.target.checked)}
                           />
-                          {user.isAdmin ? "Administrador" : user.contentAccess?.[key] ? "Liberado" : "Bloqueado"}
+                          {user.isAdmin
+                            ? "Administrador"
+                            : user.contentAccess?.[key]
+                              ? "Liberado"
+                              : user.requestedCourses?.[key]
+                                ? "Solicitado"
+                                : "Bloqueado"}
                         </label>
                       </td>
                     ))}

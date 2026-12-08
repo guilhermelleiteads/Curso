@@ -14,6 +14,11 @@ const CONTENT_COLUMNS = {
   gl250: "gl250_released",
   d800: "d800_released",
 };
+const REQUEST_COLUMNS = {
+  universoMecanica: "universo_mecanica_requested",
+  gl250: "gl250_requested",
+  d800: "d800_requested",
+};
 const COURSE_QUIZ_COUNTS = {
   universoMecanica: 5,
   gl250: 9,
@@ -113,27 +118,27 @@ function createSupabaseRestDatabase(options) {
             const [tokenHash, expiresAt] = parameters;
             const sessions = await request(`sessions?select=user_id,expires_at&token_hash=eq.${encodeURIComponent(tokenHash)}&expires_at=gt.${expiresAt}&limit=1`);
             if (!sessions?.[0]) return undefined;
-            const users = await request(`users?select=id,name,email,content_released,universo_mecanica_released,gl250_released,d800_released&id=eq.${sessions[0].user_id}&limit=1`);
+            const users = await request(`users?select=id,name,email,content_released,universo_mecanica_released,gl250_released,d800_released,universo_mecanica_requested,gl250_requested,d800_requested&id=eq.${sessions[0].user_id}&limit=1`);
             return users?.[0];
           }
 
           if (/FROM users WHERE email =/.test(normalized)) {
             const [email] = parameters;
-            const users = await request(`users?select=id,name,email,password_salt,password_hash,content_released,universo_mecanica_released,gl250_released,d800_released&email=eq.${encodeURIComponent(email)}&limit=1`);
+            const users = await request(`users?select=id,name,email,password_salt,password_hash,content_released,universo_mecanica_released,gl250_released,d800_released,universo_mecanica_requested,gl250_requested,d800_requested&email=eq.${encodeURIComponent(email)}&limit=1`);
             return users?.[0];
           }
 
           if (/FROM users WHERE id =/.test(normalized)) {
             const [userId] = parameters;
-            const users = await request(`users?select=id,email,content_released,universo_mecanica_released,gl250_released,d800_released&id=eq.${encodeURIComponent(userId)}&limit=1`);
+            const users = await request(`users?select=id,email,content_released,universo_mecanica_released,gl250_released,d800_released,universo_mecanica_requested,gl250_requested,d800_requested&id=eq.${encodeURIComponent(userId)}&limit=1`);
             return users?.[0];
           }
 
           return undefined;
         },
         async all(...parameters) {
-          if (/SELECT id, name, email, content_released, universo_mecanica_released, gl250_released, d800_released, created_at/.test(normalized)) {
-            return request("users?select=id,name,email,content_released,universo_mecanica_released,gl250_released,d800_released,created_at&order=created_at.desc,id.desc");
+          if (/SELECT id, name, email, content_released, universo_mecanica_released, gl250_released, d800_released, universo_mecanica_requested, gl250_requested, d800_requested, created_at/.test(normalized)) {
+            return request("users?select=id,name,email,content_released,universo_mecanica_released,gl250_released,d800_released,universo_mecanica_requested,gl250_requested,d800_requested,created_at&order=created_at.desc,id.desc");
           }
           if (/FROM quiz_results WHERE user_id =/.test(normalized)) {
             const [userId] = parameters;
@@ -143,12 +148,14 @@ function createSupabaseRestDatabase(options) {
         },
         async run(...parameters) {
           if (/INSERT INTO users/.test(normalized)) {
-            const [name, email, salt, hash, universeReleased, gl250Released, d800Released] = parameters;
+            const [name, email, salt, hash, universeValue, gl250Value, d800Value] = parameters;
             const user = { name, email, password_salt: salt, password_hash: hash };
             if (parameters.length >= 7) {
-              user.universo_mecanica_released = universeReleased;
-              user.gl250_released = gl250Released;
-              user.d800_released = d800Released;
+              const isRequest = normalized.includes("universo_mecanica_requested");
+              const columns = isRequest ? REQUEST_COLUMNS : CONTENT_COLUMNS;
+              user[columns.universoMecanica] = universeValue;
+              user[columns.gl250] = gl250Value;
+              user[columns.d800] = d800Value;
             }
             const rows = await request("users", "POST", user, { Prefer: "return=representation" });
             return { changes: rows?.length || 1, lastInsertRowid: rows?.[0]?.id };
@@ -175,7 +182,7 @@ function createSupabaseRestDatabase(options) {
           }
 
           const updateMatch = normalized.match(/UPDATE users SET ([a-z_]+) = \? WHERE id = \?/);
-          if (updateMatch && ["content_released", ...Object.values(CONTENT_COLUMNS)].includes(updateMatch[1])) {
+          if (updateMatch && ["content_released", ...Object.values(CONTENT_COLUMNS), ...Object.values(REQUEST_COLUMNS)].includes(updateMatch[1])) {
             const [released, userId] = parameters;
             const rows = await request(`users?id=eq.${encodeURIComponent(userId)}`, "PATCH", { [updateMatch[1]]: released }, { Prefer: "return=representation" });
             return { changes: rows?.length || 0 };
@@ -269,12 +276,18 @@ function createDatabase(options) {
             universo_mecanica_released BOOLEAN NOT NULL DEFAULT FALSE,
             gl250_released BOOLEAN NOT NULL DEFAULT FALSE,
             d800_released BOOLEAN NOT NULL DEFAULT FALSE,
+            universo_mecanica_requested BOOLEAN NOT NULL DEFAULT FALSE,
+            gl250_requested BOOLEAN NOT NULL DEFAULT FALSE,
+            d800_requested BOOLEAN NOT NULL DEFAULT FALSE,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
           );
           ALTER TABLE users ADD COLUMN IF NOT EXISTS content_released BOOLEAN NOT NULL DEFAULT FALSE;
           ALTER TABLE users ADD COLUMN IF NOT EXISTS universo_mecanica_released BOOLEAN NOT NULL DEFAULT FALSE;
           ALTER TABLE users ADD COLUMN IF NOT EXISTS gl250_released BOOLEAN NOT NULL DEFAULT FALSE;
           ALTER TABLE users ADD COLUMN IF NOT EXISTS d800_released BOOLEAN NOT NULL DEFAULT FALSE;
+          ALTER TABLE users ADD COLUMN IF NOT EXISTS universo_mecanica_requested BOOLEAN NOT NULL DEFAULT FALSE;
+          ALTER TABLE users ADD COLUMN IF NOT EXISTS gl250_requested BOOLEAN NOT NULL DEFAULT FALSE;
+          ALTER TABLE users ADD COLUMN IF NOT EXISTS d800_requested BOOLEAN NOT NULL DEFAULT FALSE;
           UPDATE users SET universo_mecanica_released = TRUE, gl250_released = TRUE, d800_released = TRUE
             WHERE content_released = TRUE;
           UPDATE users SET content_released = FALSE WHERE content_released = TRUE;
@@ -322,6 +335,9 @@ function createDatabase(options) {
       universo_mecanica_released INTEGER NOT NULL DEFAULT 0,
       gl250_released INTEGER NOT NULL DEFAULT 0,
       d800_released INTEGER NOT NULL DEFAULT 0,
+      universo_mecanica_requested INTEGER NOT NULL DEFAULT 0,
+      gl250_requested INTEGER NOT NULL DEFAULT 0,
+      d800_requested INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE TABLE IF NOT EXISTS sessions (
@@ -347,7 +363,7 @@ function createDatabase(options) {
     database.exec("ALTER TABLE users ADD COLUMN content_released INTEGER NOT NULL DEFAULT 0");
   }
   const userColumns = database.pragma("table_info(users)").map((column) => column.name);
-  for (const column of Object.values(CONTENT_COLUMNS)) {
+  for (const column of [...Object.values(CONTENT_COLUMNS), ...Object.values(REQUEST_COLUMNS)]) {
     if (!userColumns.includes(column)) database.exec(`ALTER TABLE users ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
   }
   database.exec(`
@@ -374,12 +390,14 @@ function createApp(options = {}) {
       key,
       isAdmin || Boolean(user[column]) || Boolean(legacyContentReleased),
     ]));
-    for (const column of Object.values(CONTENT_COLUMNS)) delete publicUser[column];
+    const requestedCourses = Object.fromEntries(Object.entries(REQUEST_COLUMNS).map(([key, column]) => [key, Boolean(user[column])]));
+    for (const column of [...Object.values(CONTENT_COLUMNS), ...Object.values(REQUEST_COLUMNS)]) delete publicUser[column];
     return {
       ...publicUser,
       isAdmin,
       contentReleased: isAdmin || Object.values(contentAccess).some(Boolean),
       contentAccess,
+      requestedCourses,
     };
   };
 
@@ -399,7 +417,8 @@ function createApp(options = {}) {
     if (!token) return null;
     const user = await database.prepare(`
       SELECT users.id, users.name, users.email, users.content_released,
-        users.universo_mecanica_released, users.gl250_released, users.d800_released
+        users.universo_mecanica_released, users.gl250_released, users.d800_released,
+        users.universo_mecanica_requested, users.gl250_requested, users.d800_requested
       FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?
     `).get(hashToken(token), Date.now());
@@ -417,20 +436,58 @@ function createApp(options = {}) {
     const name = typeof request.body.name === "string" ? request.body.name.trim() : "";
     const email = typeof request.body.email === "string" ? request.body.email.trim().toLowerCase() : "";
     const password = typeof request.body.password === "string" ? request.body.password : "";
-    if (name.length < 2 || name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 8 || password.length > 256) {
+    const requestedCoursesInput = request.body.requestedCourses || {};
+    const requestedCourses = {
+      universoMecanica: requestedCoursesInput.universoMecanica ?? requestedCoursesInput["universo-mecanica"] ?? false,
+      gl250: requestedCoursesInput.gl250 ?? false,
+      d800: requestedCoursesInput.d800 ?? false,
+    };
+    if (
+      name.length < 2
+      || name.length > 120
+      || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      || email.length > 254
+      || password.length < 8
+      || password.length > 256
+      || (request.body.requestedCourses !== undefined && (
+        !request.body.requestedCourses
+        || typeof request.body.requestedCourses !== "object"
+        || Array.isArray(request.body.requestedCourses)
+        || Object.values(requestedCourses).some((value) => typeof value !== "boolean")
+      ))
+    ) {
       return response.status(400).json({ error: "Confira nome, e-mail e senha (mínimo de 8 caracteres)." });
     }
 
     try {
       const salt = crypto.randomBytes(16).toString("hex");
       const passwordHash = await hashPassword(password, salt);
-      const result = await database.prepare("INSERT INTO users (name, email, password_salt, password_hash) VALUES (?, ?, ?, ?)")
-        .run(name, email, salt, passwordHash);
-      const user = withAdminStatus({ id: Number(result.lastInsertRowid), name, email });
+      const result = await database.prepare(`
+        INSERT INTO users (
+          name, email, password_salt, password_hash,
+          universo_mecanica_requested, gl250_requested, d800_requested
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        name,
+        email,
+        salt,
+        passwordHash,
+        database.dialect === "sqlite" ? Number(requestedCourses.universoMecanica) : requestedCourses.universoMecanica,
+        database.dialect === "sqlite" ? Number(requestedCourses.gl250) : requestedCourses.gl250,
+        database.dialect === "sqlite" ? Number(requestedCourses.d800) : requestedCourses.d800,
+      );
+      const user = withAdminStatus({
+        id: Number(result.lastInsertRowid),
+        name,
+        email,
+        universo_mecanica_requested: requestedCourses.universoMecanica,
+        gl250_requested: requestedCourses.gl250,
+        d800_requested: requestedCourses.d800,
+      });
       await createSession(response, user.id);
       return response.status(201).json({ user });
     } catch (error) {
-      if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      if (error.code === "SQLITE_CONSTRAINT_UNIQUE" || error.code === "23505") {
         return response.status(409).json({ error: "Já existe uma conta com este e-mail." });
       }
       return response.status(500).json({ error: "Não foi possível criar a conta." });
@@ -441,7 +498,8 @@ function createApp(options = {}) {
     const email = typeof request.body.email === "string" ? request.body.email.trim().toLowerCase() : "";
     const password = typeof request.body.password === "string" ? request.body.password : "";
     const account = await database.prepare(`SELECT id, name, email, password_salt, password_hash, content_released,
-      universo_mecanica_released, gl250_released, d800_released FROM users WHERE email = ?`)
+      universo_mecanica_released, gl250_released, d800_released,
+      universo_mecanica_requested, gl250_requested, d800_requested FROM users WHERE email = ?`)
       .get(email);
     if (!account || password.length > 256) {
       return response.status(401).json({ error: "E-mail ou senha inválidos." });
@@ -463,6 +521,9 @@ function createApp(options = {}) {
       universo_mecanica_released: account.universo_mecanica_released,
       gl250_released: account.gl250_released,
       d800_released: account.d800_released,
+      universo_mecanica_requested: account.universo_mecanica_requested,
+      gl250_requested: account.gl250_requested,
+      d800_requested: account.d800_requested,
     }) });
   });
 
@@ -479,7 +540,8 @@ function createApp(options = {}) {
     if (!currentUser.isAdmin) return response.status(403).json({ error: "Acesso permitido apenas para administradores." });
 
     const users = await database.prepare(`
-      SELECT id, name, email, content_released, universo_mecanica_released, gl250_released, d800_released, created_at
+      SELECT id, name, email, content_released, universo_mecanica_released, gl250_released, d800_released,
+        universo_mecanica_requested, gl250_requested, d800_requested, created_at
       FROM users
       ORDER BY created_at DESC, id DESC
     `).all();
@@ -530,7 +592,8 @@ function createApp(options = {}) {
       );
       const createdUser = await database.prepare(`
         SELECT id, name, email, content_released,
-          universo_mecanica_released, gl250_released, d800_released, created_at
+          universo_mecanica_released, gl250_released, d800_released,
+          universo_mecanica_requested, gl250_requested, d800_requested, created_at
         FROM users WHERE id = ?
       `).get(result.lastInsertRowid);
       return response.status(201).json({ user: withAdminStatus(createdUser) });
@@ -588,7 +651,8 @@ function createApp(options = {}) {
     }
 
     const targetUser = await database.prepare(`SELECT id, email, content_released,
-      universo_mecanica_released, gl250_released, d800_released FROM users WHERE id = ?`)
+      universo_mecanica_released, gl250_released, d800_released,
+      universo_mecanica_requested, gl250_requested, d800_requested FROM users WHERE id = ?`)
       .get(userId);
     if (!targetUser) return response.status(404).json({ error: "Usuário não encontrado." });
     const releasedValue = database.dialect === "sqlite" ? Number(contentReleased) : contentReleased;
@@ -596,8 +660,11 @@ function createApp(options = {}) {
       const update = await database.prepare(`UPDATE users SET ${CONTENT_COLUMNS[contentKey]} = ? WHERE id = ?`)
         .run(releasedValue, userId);
       if (!update.changes) return response.status(404).json({ error: "Usuário não encontrado ou alteração não persistida." });
+      await database.prepare(`UPDATE users SET ${REQUEST_COLUMNS[contentKey]} = ? WHERE id = ?`)
+        .run(database.dialect === "sqlite" ? 0 : false, userId);
       const updatedUser = await database.prepare(`SELECT id, email, content_released,
-        universo_mecanica_released, gl250_released, d800_released FROM users WHERE id = ?`)
+        universo_mecanica_released, gl250_released, d800_released,
+        universo_mecanica_requested, gl250_requested, d800_requested FROM users WHERE id = ?`)
         .get(userId);
       const contentAccess = withAdminStatus(updatedUser).contentAccess;
       return response.json({
@@ -605,6 +672,7 @@ function createApp(options = {}) {
         contentKey,
         contentReleased: contentAccess[contentKey],
         contentAccess,
+        requestedCourses: withAdminStatus(updatedUser).requestedCourses,
       });
     } else {
       const update = await database.prepare("UPDATE users SET content_released = ? WHERE id = ?")

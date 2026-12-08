@@ -73,7 +73,9 @@ test('registers a profile through the API and enters the platform', async () => 
     id: 2,
     name: 'Maria Silva',
     email: 'maria@example.com',
-    contentReleased: true,
+    contentReleased: false,
+    contentAccess: { universoMecanica: false, gl250: false, d800: false },
+    requestedCourses: { universoMecanica: true, gl250: true, d800: true },
   };
   global.fetch.mockImplementation((url, options = {}) => {
     const requestPath = new URL(url, 'http://localhost').pathname;
@@ -96,12 +98,21 @@ test('registers a profile through the API and enters the platform', async () => 
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: 'maria@example.com' } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.change(screen.getByLabelText(/confirme a senha/i), { target: { value: 'senha-segura' } });
+  expect(screen.getByRole('checkbox', { name: /universo da mecânica/i })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /romi gl250/i })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /romi d800/i })).toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: /criar cadastro/i }));
 
   expect(await screen.findByText(/olá, maria silva/i)).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /solicitação enviada/i })).toHaveLength(3);
   expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/auth\/register$/), expect.objectContaining({
     method: 'POST',
-    body: JSON.stringify({ name: 'Maria Silva', email: 'maria@example.com', password: 'senha-segura' }),
+    body: JSON.stringify({
+      name: 'Maria Silva',
+      email: 'maria@example.com',
+      password: 'senha-segura',
+      requestedCourses: { universoMecanica: true, gl250: true, d800: true },
+    }),
   }));
 
   fireEvent.click(screen.getByRole('button', { name: /^sair$/i }));

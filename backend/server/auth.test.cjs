@@ -294,6 +294,7 @@ test("restricts the users list to configured administrators", async (context) =>
     name: "Aluno",
     email: "aluno@example.com",
     password: "senha-segura-1",
+    requestedCourses: { universoMecanica: true, gl250: true, d800: true },
   });
   const adminRegistration = await administrator.post("/api/auth/register").send({
     name: "Admin",
@@ -307,6 +308,11 @@ test("restricts the users list to configured administrators", async (context) =>
     universoMecanica: false,
     gl250: false,
     d800: false,
+  });
+  assert.deepEqual(regularRegistration.body.user.requestedCourses, {
+    universoMecanica: true,
+    gl250: true,
+    d800: true,
   });
   assert.equal(adminRegistration.body.user.isAdmin, true);
   await request(app).get("/api/users").expect(401);
@@ -325,12 +331,14 @@ test("restricts the users list to configured administrators", async (context) =>
       contentKey: "gl250",
       contentReleased: true,
       contentAccess: { universoMecanica: false, gl250: true, d800: false },
+      requestedCourses: { universoMecanica: true, gl250: false, d800: true },
     });
   const usersResponse = await administrator.get("/api/users").expect(200);
   assert.equal(usersResponse.body.users.length, 2);
   const listedUser = usersResponse.body.users.find((user) => user.id === regularRegistration.body.user.id);
   assert.equal(listedUser.contentReleased, true);
   assert.deepEqual(listedUser.contentAccess, { universoMecanica: false, gl250: true, d800: false });
+  assert.deepEqual(listedUser.requestedCourses, { universoMecanica: true, gl250: false, d800: true });
 
   const updatedSession = await regularUser.get("/api/auth/session").expect(200);
   assert.equal(updatedSession.body.user.contentReleased, true);
