@@ -117,6 +117,16 @@ export default function App() {
     return <UsersPage onBack={() => setScreen("home")} />;
   }
 
+  if (!currentUser?.isAdmin && !currentUser?.contentReleased) {
+    return (
+      <main role="main" style={{ minHeight: "100vh", display: "grid", placeContent: "center", gap: 16, padding: 24, textAlign: "center" }}>
+        <h1>Acesso ao conteúdo pendente</h1>
+        <p>Sua conta foi criada. Aguarde a liberação do conteúdo pelo administrador.</p>
+        <button type="button" onClick={logout}>Sair</button>
+      </main>
+    );
+  }
+
   if (screen === "home") {
     return (
       <HomePage
@@ -130,7 +140,6 @@ export default function App() {
         onOpenCourse={() => {
           setSelectedCourse({
             title: "🎓 Curso Centro de Usinagem ROMI D800",
-            contentId: "d800",
             quizzes,
           });
           setScreen("menu");
@@ -138,7 +147,6 @@ export default function App() {
         onOpenGl250Course={() => {
           setSelectedCourse({
             title: "⚙️ Curso Centro de Torneamento ROMI GL250",
-            contentId: "gl250",
             quizzes: gl250Quizzes,
           });
           setScreen("menu");
@@ -146,7 +154,6 @@ export default function App() {
         onOpenQuestionnaires={() => {
           setSelectedCourse({
             title: "⚙️ Introdução - Universo da Mecânica",
-            contentId: "universo-mecanica",
             quizzes: universeQuizzes,
           });
           setScreen("menu");
@@ -156,15 +163,6 @@ export default function App() {
   }
 
   if (screen === "menu") {
-    if (!currentUser?.isAdmin && !currentUser?.contentAccess?.[selectedCourse?.contentId]) {
-      return (
-        <main role="alert" style={{ padding: 24, textAlign: "center" }}>
-          <h1>Conteúdo aguardando liberação</h1>
-          <p>Este conteúdo ainda não foi liberado para sua conta.</p>
-          <button type="button" onClick={returnHome}>Voltar ao início</button>
-        </main>
-      );
-    }
     return (
       <MenuPage
         quizzes={selectedCourse.quizzes}
