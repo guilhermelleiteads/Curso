@@ -87,7 +87,7 @@ export default function AuthPage({ onAuthenticated }) {
 
   return (
     <main className="access-shell">
-      <section className="access-visual" aria-label="Centro de aprendizagem industrial">
+      <section className="access-visual" aria-label="GL Cursos e Treinamentos, formação industrial">
         <div className="access-visual-copy">
           <span className="access-eyebrow">FORMAÇÃO TÉCNICA · CNC</span>
           <h1>Conhecimento que vira precisão.</h1>
@@ -123,9 +123,9 @@ export default function AuthPage({ onAuthenticated }) {
       </section>
 
       <section className="access-panel">
-        <div className="access-brand" aria-label="Centro de Aprendizagem">
-          <span className="access-brand-mark">CA</span>
-          <span>Centro de Aprendizagem</span>
+        <div className="access-brand" aria-label="GL Cursos e Treinamentos">
+          <span className="access-brand-mark">GL</span>
+          <span>GL Cursos e Treinamentos</span>
         </div>
 
         <div className="access-form-wrap">

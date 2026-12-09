@@ -9,6 +9,7 @@ import ResultsPage from "./pages/ResultsPage";
 import HomePage from "./pages/HomePage";
 import AuthPage from "./pages/AuthPage";
 import UsersPage from "./pages/UsersPage";
+import CertificatePage from "./pages/CertificatePage";
 import { apiUrl } from "./api";
 
 const COURSE_TITLES = {
@@ -54,6 +55,7 @@ export default function App() {
   const [screen, setScreen] = useState("home");
   const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [selectedCertificate, setSelectedCertificate] = useState(null);
   const [pendingCourseKey, setPendingCourseKey] = useState(null);
   const [quizScores, setQuizScores] = useState(readStoredScores);
   const hasGranularAccess = currentUser?.contentAccess && typeof currentUser.contentAccess === "object";
@@ -413,6 +415,22 @@ export default function App() {
     return <UsersPage onBack={() => setScreen("home")} />;
   }
 
+  if (screen === "certificate") {
+    if (!currentUser || !selectedCertificate) {
+      returnHome();
+      return null;
+    }
+    return (
+      <CertificatePage
+        user={currentUser}
+        courseTitle={selectedCertificate.courseTitle}
+        finalGrade={selectedCertificate.finalGrade}
+        lessons={selectedCertificate.lessons}
+        onBack={returnHome}
+      />
+    );
+  }
+
   if (screen === "home") {
     return (
       <HomePage
@@ -434,6 +452,10 @@ export default function App() {
         onOpenCourse={() => openCourse("d800")}
         onOpenGl250Course={() => openCourse("gl250")}
         onOpenQuestionnaires={() => openCourse("universoMecanica")}
+        onOpenCertificate={(certificate) => {
+          setSelectedCertificate(certificate);
+          setScreen("certificate");
+        }}
         onRequestAccess={requestCourseAccess}
       />
     );

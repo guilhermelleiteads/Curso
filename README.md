@@ -1,4 +1,4 @@
-# Centro de Aprendizagem ROMI
+# GL Cursos e Treinamentos
 
 Plataforma React com API Express e banco SQLite para contas de usuário.
 

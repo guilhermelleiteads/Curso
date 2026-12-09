@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 
 async function enterPlatform() {
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await screen.findByRole('heading', { name: /gl cursos e treinamentos/i });
   fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   await screen.findByRole('heading', { name: /entre na plataforma/i });
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: existingUser.email } });
@@ -58,7 +58,7 @@ test('rejects sign-in when the account does not exist', async () => {
   );
   render(<App />);
 
-  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /gl cursos e treinamentos/i })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   expect(await screen.findByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
 
@@ -96,7 +96,7 @@ test('registers a profile through the API and enters the platform', async () => 
     return apiResponse(404);
   });
   render(<App />);
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await screen.findByRole('heading', { name: /gl cursos e treinamentos/i });
   fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   await screen.findByRole('heading', { name: /entre na plataforma/i });
 
@@ -121,7 +121,7 @@ test('registers a profile through the API and enters the platform', async () => 
   }));
 
   fireEvent.click(screen.getByRole('button', { name: /^sair$/i }));
-  await waitFor(() => expect(screen.getByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('heading', { name: /gl cursos e treinamentos/i })).toBeInTheDocument());
   await waitFor(() => expect(screen.getByRole('button', { name: /^entrar$/i })).toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   await screen.findByRole('heading', { name: /entre na plataforma/i });
@@ -137,7 +137,7 @@ test('registers a profile through the API and enters the platform', async () => 
 
 test('renders the initial menu with course and questionnaires cards', async () => {
   render(<App />);
-  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /gl cursos e treinamentos/i })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^entrar$/i })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^usuários$/i })).not.toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /entrar para acessar/i })).toHaveLength(3);
@@ -152,14 +152,14 @@ test('signs out and returns to the public learning center', async () => {
   await enterPlatform();
   fireEvent.click(screen.getByRole('button', { name: /^sair$/i }));
 
-  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /gl cursos e treinamentos/i })).toBeInTheDocument();
   expect(await screen.findByRole('button', { name: /^entrar$/i })).toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/auth\/logout$/), expect.objectContaining({ method: 'POST' }));
 });
 
 test('redirects a visitor to login and opens a released course after sign-in', async () => {
   render(<App />);
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await screen.findByRole('heading', { name: /gl cursos e treinamentos/i });
   fireEvent.click(screen.getAllByRole('button', { name: /entrar para acessar/i })[1]);
 
   expect(await screen.findByRole('heading', { name: /entre na plataforma/i })).toBeInTheDocument();
@@ -290,13 +290,13 @@ test('opens the learning center while unreleased courses remain locked', async (
   });
   render(<App />);
 
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await screen.findByRole('heading', { name: /gl cursos e treinamentos/i });
   fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: lockedUser.email } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
 
-  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /gl cursos e treinamentos/i })).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /solicitar acesso/i })).toHaveLength(3);
   expect(screen.getAllByRole('button', { name: /solicitar acesso/i }).every((button) => !button.disabled)).toBe(true);
 });
@@ -315,13 +315,13 @@ test('only opens the course with an individual release', async () => {
   });
   render(<App />);
 
-  await screen.findByRole('heading', { name: /centro de aprendizagem/i });
+  await screen.findByRole('heading', { name: /gl cursos e treinamentos/i });
   fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: partiallyReleasedUser.email } });
   fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /entrar na plataforma/i }));
 
-  expect(await screen.findByRole('heading', { name: /centro de aprendizagem/i })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /gl cursos e treinamentos/i })).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /solicitar acesso/i })).toHaveLength(2);
   expect(screen.getByRole('button', { name: /acessar curso/i })).toBeEnabled();
 });

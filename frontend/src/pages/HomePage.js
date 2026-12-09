@@ -8,6 +8,7 @@ export default function HomePage({
   onOpenCourse,
   onOpenGl250Course,
   onOpenQuestionnaires,
+  onOpenCertificate,
   onOpenUsers,
   onRequestAccess,
   quizScores = {},
@@ -49,6 +50,43 @@ export default function HomePage({
     "🎓 Curso Centro de Usinagem ROMI D800",
     d800Quizzes
   );
+
+  const CertificateButton = ({ progress, courseTitle, scoreCourseTitle, courseQuizzes }) => {
+    if (!user || progress.finalGrade === null) return null;
+
+    return (
+      <button
+        type="button"
+        onClick={() => onOpenCertificate({
+          courseTitle,
+          finalGrade: progress.finalGrade,
+          lessons: courseQuizzes.map((quiz) => ({
+            id: quiz.id,
+            title: quiz.title,
+            description: quiz.description,
+            score: quizScores[`${userKey}:${scoreCourseTitle}:${quiz.id}`],
+          })),
+        })}
+        style={{
+          flex: "1 1 0",
+          minWidth: 0,
+          padding: "10px 6px",
+          margin: 5,
+          border: "1px solid #146c43",
+          borderRadius: 4,
+          background: "#fff",
+          color: "#146c43",
+          cursor: "pointer",
+          font: "inherit",
+          fontSize: 12,
+          fontWeight: 700,
+          whiteSpace: "nowrap",
+        }}
+      >
+        Ver certificado
+      </button>
+    );
+  };
 
   const ProgressDetails = ({ progress }) => (
     <div style={{ marginBottom: 16 }}>
@@ -121,7 +159,7 @@ export default function HomePage({
           }}
         >
           <div>
-            <h1 style={{ marginBottom: 8 }}>Centro de Aprendizagem</h1>
+            <h1 style={{ marginBottom: 8 }}>GL Cursos e Treinamentos</h1>
             <p style={{ margin: 0 }}>Escolha o conteúdo que deseja acessar.</p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -198,21 +236,42 @@ export default function HomePage({
             />
             <p>Exercícios interativos sobre cinco módulos de mecânica.</p>
             <ProgressDetails progress={universeProgress} />
-            <button
-              style={styles.primaryButton}
-              onClick={user && !contentAccess.universoMecanica
-                ? () => onRequestAccess("universoMecanica")
-                : onOpenQuestionnaires}
-              disabled={Boolean(user && !contentAccess.universoMecanica && user.requestedCourses?.universoMecanica)}
-            >
-              {!user
-                ? "Entrar para acessar"
-                : contentAccess.universoMecanica
-                ? "Acessar introdução"
-                : user?.requestedCourses?.universoMecanica
-                  ? "Solicitação enviada"
-                  : "Solicitar acesso"}
-            </button>
+            <div style={{
+              display: "flex",
+              width: "100%",
+              alignItems: "stretch",
+              justifyContent: user && universeProgress.finalGrade !== null ? "stretch" : "center",
+              gap: 4,
+            }}>
+              <button
+                style={{
+                  ...styles.primaryButton,
+                  flex: user && universeProgress.finalGrade !== null ? "1 1 0" : "1 1 100%",
+                  minWidth: 0,
+                  padding: "10px 6px",
+                  fontSize: 12,
+                  whiteSpace: "nowrap",
+                }}
+                onClick={user && !contentAccess.universoMecanica
+                  ? () => onRequestAccess("universoMecanica")
+                  : onOpenQuestionnaires}
+                disabled={Boolean(user && !contentAccess.universoMecanica && user.requestedCourses?.universoMecanica)}
+              >
+                {!user
+                  ? "Entrar para acessar"
+                  : contentAccess.universoMecanica
+                  ? "Acessar introdução"
+                  : user?.requestedCourses?.universoMecanica
+                    ? "Solicitação enviada"
+                    : "Solicitar acesso"}
+              </button>
+              <CertificateButton
+                progress={universeProgress}
+                courseTitle="Introdução - Universo da Mecânica"
+                scoreCourseTitle="⚙️ Introdução - Universo da Mecânica"
+                courseQuizzes={universeQuizzes}
+              />
+            </div>
           </section>
 
           <section style={styles.quizCard}>
@@ -231,19 +290,40 @@ export default function HomePage({
             />
             <p>Quizzes sobre programação e operação de torno CNC da linha GL.</p>
             <ProgressDetails progress={gl250Progress} />
-            <button
-              style={styles.primaryButton}
-              onClick={user && !contentAccess.gl250 ? () => onRequestAccess("gl250") : onOpenGl250Course}
-              disabled={Boolean(user && !contentAccess.gl250 && user.requestedCourses?.gl250)}
-            >
-              {!user
-                ? "Entrar para acessar"
-                : contentAccess.gl250
-                ? "Acessar curso"
-                : user?.requestedCourses?.gl250
-                  ? "Solicitação enviada"
-                  : "Solicitar acesso"}
-            </button>
+            <div style={{
+              display: "flex",
+              width: "100%",
+              alignItems: "stretch",
+              justifyContent: user && gl250Progress.finalGrade !== null ? "stretch" : "center",
+              gap: 4,
+            }}>
+              <button
+                style={{
+                  ...styles.primaryButton,
+                  flex: user && gl250Progress.finalGrade !== null ? "1 1 0" : "1 1 100%",
+                  minWidth: 0,
+                  padding: "10px 6px",
+                  fontSize: 12,
+                  whiteSpace: "nowrap",
+                }}
+                onClick={user && !contentAccess.gl250 ? () => onRequestAccess("gl250") : onOpenGl250Course}
+                disabled={Boolean(user && !contentAccess.gl250 && user.requestedCourses?.gl250)}
+              >
+                {!user
+                  ? "Entrar para acessar"
+                  : contentAccess.gl250
+                  ? "Acessar curso"
+                  : user?.requestedCourses?.gl250
+                    ? "Solicitação enviada"
+                    : "Solicitar acesso"}
+              </button>
+              <CertificateButton
+                progress={gl250Progress}
+                courseTitle="Curso Centro de Torneamento ROMI GL250"
+                scoreCourseTitle="⚙️ Curso Centro de Torneamento ROMI GL250"
+                courseQuizzes={gl250Quizzes}
+              />
+            </div>
           </section>
 
           <section style={styles.quizCard}>
@@ -262,19 +342,40 @@ export default function HomePage({
             />
             <p>Aulas em vídeo e quizzes sobre programação e operação CNC.</p>
             <ProgressDetails progress={d800Progress} />
-            <button
-              style={styles.primaryButton}
-              onClick={user && !contentAccess.d800 ? () => onRequestAccess("d800") : onOpenCourse}
-              disabled={Boolean(user && !contentAccess.d800 && user.requestedCourses?.d800)}
-            >
-              {!user
-                ? "Entrar para acessar"
-                : contentAccess.d800
-                ? "Acessar curso"
-                : user?.requestedCourses?.d800
-                  ? "Solicitação enviada"
-                  : "Solicitar acesso"}
-            </button>
+            <div style={{
+              display: "flex",
+              width: "100%",
+              alignItems: "stretch",
+              justifyContent: user && d800Progress.finalGrade !== null ? "stretch" : "center",
+              gap: 4,
+            }}>
+              <button
+                style={{
+                  ...styles.primaryButton,
+                  flex: user && d800Progress.finalGrade !== null ? "1 1 0" : "1 1 100%",
+                  minWidth: 0,
+                  padding: "10px 6px",
+                  fontSize: 12,
+                  whiteSpace: "nowrap",
+                }}
+                onClick={user && !contentAccess.d800 ? () => onRequestAccess("d800") : onOpenCourse}
+                disabled={Boolean(user && !contentAccess.d800 && user.requestedCourses?.d800)}
+              >
+                {!user
+                  ? "Entrar para acessar"
+                  : contentAccess.d800
+                  ? "Acessar curso"
+                  : user?.requestedCourses?.d800
+                    ? "Solicitação enviada"
+                    : "Solicitar acesso"}
+              </button>
+              <CertificateButton
+                progress={d800Progress}
+                courseTitle="Curso Centro de Usinagem ROMI D800"
+                scoreCourseTitle="🎓 Curso Centro de Usinagem ROMI D800"
+                courseQuizzes={d800Quizzes}
+              />
+            </div>
           </section>
         </div>
       </main>

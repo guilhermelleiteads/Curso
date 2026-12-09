@@ -2,7 +2,7 @@
 setlocal
 
 cd /d "%~dp0"
-title Centro de Aprendizagem ROMI - Inicializador local
+title GL Cursos e Treinamentos - Inicializador local
 
 if not exist "%~dp0backend\.env" (
 	echo ERRO: arquivo backend\.env nao encontrado.
