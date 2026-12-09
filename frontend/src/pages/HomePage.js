@@ -52,7 +52,7 @@ export default function HomePage({
   );
 
   const CertificateButton = ({ progress, courseTitle, scoreCourseTitle, courseQuizzes }) => {
-    if (!user || progress.finalGrade === null) return null;
+    if (!user || progress.finalGrade === null || progress.finalGrade < 7) return null;
 
     return (
       <button

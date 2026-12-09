@@ -35,3 +35,43 @@ test("opens the certificate with lesson descriptions and this student's saved sc
     ]),
   }));
 });
+
+test("does not show the certificate when the completed course average is below 70 percent", () => {
+  const user = { id: "student-2", name: "Bruno Silva" };
+  const courseTitle = "🎓 Curso Centro de Usinagem ROMI D800";
+  const quizScores = Object.fromEntries(d800Quizzes.map((quiz) => [
+    `${user.id}:${courseTitle}:${quiz.id}`,
+    { grade: 6.9, correct: 7, total: 10 },
+  ]));
+
+  render(
+    <HomePage
+      user={user}
+      d800Quizzes={d800Quizzes}
+      quizScores={quizScores}
+      onOpenCertificate={jest.fn()}
+    />
+  );
+
+  expect(screen.queryByRole("button", { name: "Ver certificado" })).not.toBeInTheDocument();
+});
+
+test("shows the certificate when the completed course average is exactly 70 percent", () => {
+  const user = { id: "student-3", name: "Carla Lima" };
+  const courseTitle = "🎓 Curso Centro de Usinagem ROMI D800";
+  const quizScores = Object.fromEntries(d800Quizzes.map((quiz) => [
+    `${user.id}:${courseTitle}:${quiz.id}`,
+    { grade: 7, correct: 7, total: 10 },
+  ]));
+
+  render(
+    <HomePage
+      user={user}
+      d800Quizzes={d800Quizzes}
+      quizScores={quizScores}
+      onOpenCertificate={jest.fn()}
+    />
+  );
+
+  expect(screen.getByRole("button", { name: "Ver certificado" })).toBeInTheDocument();
+});
