@@ -9,6 +9,7 @@ export default function UsersPage({ onBack, onSelectUser }) {
   ];
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState("");
+  const [sortConfig, setSortConfig] = useState({ key: "createdAt", direction: "desc" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingIds, setSavingIds] = useState(() => new Set());
@@ -160,6 +161,53 @@ export default function UsersPage({ onBack, onSelectUser }) {
       .toLocaleLowerCase("pt-BR");
     return searchableText.includes(normalizedSearch);
   });
+  const getSortValue = (user, key) => {
+    if (key === "id") return Number(user.id) || 0;
+    if (key === "name") return user.name || "";
+    if (key === "email") return user.email || "";
+    if (key === "createdAt") return user.created_at ? new Date(user.created_at).getTime() || 0 : 0;
+    if (key === "actions") return user.isAdmin ? 1 : 0;
+    const courseStatusRank = { blocked: 0, requested: 1, released: 2, admin: 3 };
+    const status = user.isAdmin
+      ? "admin"
+      : user.contentAccess?.[key]
+        ? "released"
+        : user.requestedCourses?.[key]
+          ? "requested"
+          : "blocked";
+    return courseStatusRank[status];
+  };
+  const sortedUsers = [...filteredUsers].sort((firstUser, secondUser) => {
+    const firstValue = getSortValue(firstUser, sortConfig.key);
+    const secondValue = getSortValue(secondUser, sortConfig.key);
+    const comparison = typeof firstValue === "string"
+      ? firstValue.localeCompare(secondValue, "pt-BR", { sensitivity: "base", numeric: true })
+      : firstValue - secondValue;
+    return sortConfig.direction === "asc" ? comparison : -comparison;
+  });
+  const toggleSort = (key) => {
+    setSortConfig((current) => ({
+      key,
+      direction: current.key === key && current.direction === "asc" ? "desc" : "asc",
+    }));
+  };
+  const renderSortHeading = (label, key) => {
+    const active = sortConfig.key === key;
+    const directionLabel = active ? (sortConfig.direction === "asc" ? "crescente" : "decrescente") : "sem ordenação";
+    return (
+      <th key={key} aria-sort={active ? (sortConfig.direction === "asc" ? "ascending" : "descending") : "none"} style={{ textAlign: "left", borderBottom: "2px solid #dde4e2", padding: "12px 10px" }}>
+        <button
+          type="button"
+          onClick={() => toggleSort(key)}
+          aria-label={`Classificar por ${label}; ordem ${directionLabel}`}
+          title={`Classificar por ${label}`}
+          style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: 0, border: 0, background: "transparent", color: "inherit", font: "inherit", fontWeight: 700, textAlign: "left", cursor: "pointer" }}
+        >
+          {label}<span aria-hidden="true">{active ? (sortConfig.direction === "asc" ? "↑" : "↓") : "↕"}</span>
+        </button>
+      </th>
+    );
+  };
 
   return (
     <main style={{ minHeight: "100vh", background: "#f4f6f8", padding: 24 }}>
@@ -239,13 +287,18 @@ export default function UsersPage({ onBack, onSelectUser }) {
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr>
-                  {["ID", "Nome", "E-mail", "Cadastro", ...contentOptions.map((option) => option.label), "Ações"].map((heading) => (
-                    <th key={heading} style={{ textAlign: "left", borderBottom: "2px solid #dde4e2", padding: "12px 10px" }}>{heading}</th>
-                  ))}
+                  {[
+                    renderSortHeading("ID", "id"),
+                    renderSortHeading("Nome", "name"),
+                    renderSortHeading("E-mail", "email"),
+                    renderSortHeading("Cadastro", "createdAt"),
+                    ...contentOptions.map((option) => renderSortHeading(option.label, option.key)),
+                    renderSortHeading("Ações", "actions"),
+                  ]}
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.map((user) => (
+                {sortedUsers.map((user) => (
                   <tr key={user.id}>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{user.id}</td>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>
