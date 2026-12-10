@@ -159,7 +159,26 @@ export default function HomePage({
           }}
         >
           <div>
-            <h1 style={{ marginBottom: 8 }}>GL Cursos e Treinamentos</h1>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                marginBottom: 8,
+              }}
+            >
+              <img
+                src={`${process.env.PUBLIC_URL}/images/Slide5.png`}
+                alt="Logotipo GL Cursos e Treinamentos"
+                style={{
+                  width: 64,
+                  height: 64,
+                  objectFit: "contain",
+                  flexShrink: 0,
+                }}
+              />
+              <h1 style={{ margin: 0 }}>GL Cursos e Treinamentos</h1>
+            </div>
             <p style={{ margin: 0 }}>Escolha o conteúdo que deseja acessar.</p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
