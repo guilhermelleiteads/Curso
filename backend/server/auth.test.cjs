@@ -632,3 +632,55 @@ test("restricts the users list to configured administrators", async (context) =>
   assert.equal(usersAfterDeletion.body.users.some((user) => user.id === createdUserId), false);
 
 });
+
+test("returns released-course progress only to administrators", async () => {
+  const app = createApp({ databasePath: ":memory:", adminEmails: ["admin@example.com"] });
+  try {
+    const administrator = request.agent(app);
+    const student = request.agent(app);
+    await administrator.post("/api/auth/register").send({
+      name: "Admin",
+      email: "admin@example.com",
+      password: "senha-segura-1",
+    }).expect(201);
+    const registration = await student.post("/api/auth/register").send({
+      name: "Aluna",
+      email: "aluna@example.com",
+      password: "senha-segura-2",
+    }).expect(201);
+    const studentId = registration.body.user.id;
+
+    await administrator.patch(`/api/users/${studentId}/content`)
+      .send({ contentKey: "gl250", contentReleased: true }).expect(200);
+    app.locals.database.prepare(`
+      INSERT INTO quiz_results (user_id, course_key, quiz_id, grade, correct_count, question_count, completed_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(studentId, "gl250", "1", 8.5, 17, 20, "2026-12-08T12:00:00.000Z");
+    app.locals.database.prepare(`
+      INSERT INTO quiz_results (user_id, course_key, quiz_id, grade, correct_count, question_count, completed_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(studentId, "d800", "1", 9, 9, 10, "2026-12-08T13:00:00.000Z");
+
+    await request(app).get(`/api/users/${studentId}/progress`).expect(401);
+    await student.get(`/api/users/${studentId}/progress`).expect(403);
+    await administrator.get("/api/users/invalido/progress").expect(400);
+    await administrator.get("/api/users/9999/progress").expect(404);
+    await administrator.get(`/api/users/${studentId}/progress`).expect(200, {
+      courses: [{
+        courseKey: "gl250",
+        totalQuizzes: 9,
+        completedQuizzes: 1,
+        progressPercent: 11,
+        results: [{
+          quizId: 1,
+          grade: 8.5,
+          correctCount: 17,
+          questionCount: 20,
+          completedAt: "2026-12-08T12:00:00.000Z",
+        }],
+      }],
+    });
+  } finally {
+    app.locals.database.close();
+  }
+});

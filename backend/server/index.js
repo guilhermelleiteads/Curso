@@ -577,6 +577,65 @@ function createApp(options = {}) {
     return response.json({ users: users.map(withAdminStatus) });
   });
 
+  app.get("/api/users/:id/progress", async (request, response) => {
+    const currentUser = await getUserFromRequest(request);
+    if (!currentUser) return response.status(401).json({ error: "Faça login para visualizar o progresso." });
+    if (!currentUser.isAdmin) return response.status(403).json({ error: "Acesso permitido apenas para administradores." });
+
+    const userId = Number(request.params.id);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      return response.status(400).json({ error: "Identificador de usuário inválido." });
+    }
+
+    const targetUser = await database.prepare(`
+      SELECT id, email, content_released, universo_mecanica_released, gl250_released, d800_released,
+        universo_mecanica_requested, gl250_requested, d800_requested
+      FROM users WHERE id = ?
+    `).get(userId);
+    if (!targetUser) return response.status(404).json({ error: "Usuário não encontrado." });
+
+    try {
+      const results = await database.prepare(`
+        SELECT course_key, quiz_id, grade, correct_count, question_count, completed_at
+        FROM quiz_results
+        WHERE user_id = ?
+        ORDER BY completed_at DESC, course_key ASC, quiz_id ASC
+      `).all(userId);
+      const contentAccess = withAdminStatus(targetUser).contentAccess;
+      const courses = Object.entries(COURSE_QUIZ_COUNTS)
+        .filter(([courseKey]) => contentAccess[courseKey])
+        .map(([courseKey, totalQuizzes]) => {
+          const courseResults = results
+            .filter((result) => result.course_key === courseKey)
+            .map((result) => ({
+              quizId: Number(result.quiz_id),
+              grade: Number(result.grade),
+              correctCount: result.correct_count,
+              questionCount: result.question_count,
+              completedAt: result.completed_at,
+            }));
+          const completedQuizzes = Math.min(courseResults.length, totalQuizzes);
+
+          return {
+            courseKey,
+            totalQuizzes,
+            completedQuizzes,
+            progressPercent: Math.round((completedQuizzes / totalQuizzes) * 100),
+            results: courseResults,
+          };
+        });
+
+      return response.json({ courses });
+    } catch (error) {
+      if (isMissingQuizResultsTable(error)) {
+        return response.status(503).json({
+          error: "A tabela de resultados não está configurada no banco. Execute o SQL atualizado backend/supabase-permissions.sql no Supabase.",
+        });
+      }
+      return response.status(500).json({ error: "Não foi possível carregar o progresso do usuário." });
+    }
+  });
+
   app.post("/api/users", async (request, response) => {
     const currentUser = await getUserFromRequest(request);
     if (!currentUser) return response.status(401).json({ error: "Faça login para criar um usuário." });

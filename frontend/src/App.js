@@ -9,6 +9,7 @@ import ResultsPage from "./pages/ResultsPage";
 import HomePage from "./pages/HomePage";
 import AuthPage from "./pages/AuthPage";
 import UsersPage from "./pages/UsersPage";
+import UserProgressPage from "./pages/UserProgressPage";
 import CertificatePage from "./pages/CertificatePage";
 import { apiUrl } from "./api";
 
@@ -56,6 +57,7 @@ export default function App() {
   const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [selectedCertificate, setSelectedCertificate] = useState(null);
+  const [selectedProgressUser, setSelectedProgressUser] = useState(null);
   const [pendingCourseKey, setPendingCourseKey] = useState(null);
   const [quizScores, setQuizScores] = useState(readStoredScores);
   const hasGranularAccess = currentUser?.contentAccess && typeof currentUser.contentAccess === "object";
@@ -412,7 +414,35 @@ export default function App() {
         </main>
       );
     }
-    return <UsersPage onBack={() => setScreen("home")} />;
+    return (
+      <UsersPage
+        onBack={() => setScreen("home")}
+        onSelectUser={(user) => {
+          setSelectedProgressUser(user);
+          setScreen("userProgress");
+        }}
+      />
+    );
+  }
+
+  if (screen === "userProgress") {
+    if (!currentUser?.isAdmin) {
+      return (
+        <main role="alert">
+          <p>Acesso permitido apenas para administradores.</p>
+          <button type="button" onClick={() => setScreen("home")}>Voltar</button>
+        </main>
+      );
+    }
+    if (!selectedProgressUser) {
+      return <UsersPage onBack={() => setScreen("home")} onSelectUser={(user) => setSelectedProgressUser(user)} />;
+    }
+    return (
+      <UserProgressPage
+        user={selectedProgressUser}
+        onBack={() => setScreen("users")}
+      />
+    );
   }
 
   if (screen === "certificate") {

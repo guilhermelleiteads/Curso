@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { apiUrl } from "../api";
 
-export default function UsersPage({ onBack }) {
+export default function UsersPage({ onBack, onSelectUser }) {
   const contentOptions = [
     { key: "universoMecanica", label: "Universo da Mecânica" },
     { key: "gl250", label: "ROMI GL250" },
@@ -225,7 +225,15 @@ export default function UsersPage({ onBack }) {
                 {users.map((user) => (
                   <tr key={user.id}>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{user.id}</td>
-                    <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{user.name}</td>
+                    <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectUser(user)}
+                        style={{ padding: 0, border: 0, background: "none", color: "#155e75", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer", font: "inherit", fontWeight: 600 }}
+                      >
+                        {user.name}
+                      </button>
+                    </td>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{user.email}</td>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{formatDate(user.created_at)}</td>
                     {contentOptions.map(({ key, label }) => (
