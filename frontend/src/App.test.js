@@ -228,7 +228,7 @@ test('opens the GL250 course and lists quizzes 1 to 9', async () => {
   expect(await screen.findByText(/1\/9 · 11%/i)).toBeInTheDocument();
 });
 
-test('lists and opens D800 quizzes 4 to 7 and parameters', async () => {
+test('lists and opens D800 quizzes 4 to 7', async () => {
   render(<App />);
   await enterPlatform();
   fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[1]);
@@ -237,7 +237,7 @@ test('lists and opens D800 quizzes 4 to 7 and parameters', async () => {
   expect(screen.getByRole('heading', { name: /05 - interpolação circular/i })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: /06 - ciclos de furação/i })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: /07 - subprogramas/i })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: /08 - parâmetros e macros b/i })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /08 - parâmetros e macros b/i })).not.toBeInTheDocument();
   fireEvent.click(screen.getAllByRole('button', { name: /iniciar aula/i })[3]);
 
   expect(screen.getByRole('heading', { name: /04 - compensação de raio/i })).toBeInTheDocument();
