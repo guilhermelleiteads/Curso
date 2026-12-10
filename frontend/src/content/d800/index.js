@@ -5,6 +5,7 @@ import quiz4 from "./quiz4";
 import quiz5 from "./quiz5";
 import quiz6 from "./quiz6";
 import quiz7 from "./quiz7";
+import quiz8 from "./quiz8";
 
 const quizzes = [
   {
@@ -55,6 +56,13 @@ const quizzes = [
   description: "📖 Conteúdo: <br><br>• Chamadas M98 e retornos M99 <br>• Repetições de subprogramas <br>• Coordenadas incrementais e compensação de raio <br><br>• 📝 Atividade: 7 questões",
   questions: quiz7,
   src: "https://www.youtube.com/embed/KfcfpxVfnVU",
+},
+{
+  id: 8,
+  title: "⚙️ 08 - Perfil Sextavado com Quarto Eixo - D800",
+  description: "📖 Conteúdo: <br><br>• Posicionamento do quarto eixo MGR <br>• Subprogramas M98/M99 <br>• Coordenadas incrementais G91 <br>• Simulação gráfica G196 <br><br>• 📝 Atividade: 10 questões",
+  questions: quiz8,
+  src: "https://www.youtube.com/embed/VPn9uOAa8o4",
 },
 ];
 
