@@ -164,10 +164,23 @@ export default function UsersPage({ onBack, onSelectUser }) {
   return (
     <main style={{ minHeight: "100vh", background: "#f4f6f8", padding: 24 }}>
       <section style={{ maxWidth: 1100, margin: "0 auto", background: "#fff", padding: 24, borderRadius: 12, boxShadow: "0 4px 20px rgba(0,0,0,.08)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, marginBottom: 20 }}>
-          <div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16, marginBottom: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px 24px", flex: "1 1 540px" }}>
             <h1 style={{ margin: "0 0 6px" }}>Usuários cadastrados</h1>
             <p style={{ margin: 0, color: "#59686a" }}>{users.length} conta(s)</p>
+            {!loading && !error && (
+              <label style={{ display: "grid", gap: 4, flex: "1 1 240px", maxWidth: 360 }}>
+                Pesquisar usuário
+                <input
+                  type="search"
+                  value={userSearch}
+                  onChange={(event) => setUserSearch(event.target.value)}
+                  placeholder="Nome, e-mail ou ID"
+                  aria-label="Pesquisar usuário por nome, e-mail ou ID"
+                  style={{ boxSizing: "border-box", width: "100%", padding: "10px 12px", border: "1px solid #adb9b6", borderRadius: 6 }}
+                />
+              </label>
+            )}
           </div>
           <button type="button" onClick={onBack} style={{ padding: "10px 16px", borderRadius: 8, border: "1px solid #adb9b6", background: "white", cursor: "pointer" }}>
             Voltar
@@ -177,20 +190,6 @@ export default function UsersPage({ onBack, onSelectUser }) {
         {loading && <p>Carregando usuários...</p>}
         {error && <p style={{ color: "#b42318" }}>{error}</p>}
         {createMessage && <p role="status" style={{ color: "#146c43" }}>{createMessage}</p>}
-
-        {!loading && !error && (
-          <label style={{ display: "grid", gap: 6, maxWidth: 480, margin: "0 0 16px" }}>
-            Pesquisar usuário
-            <input
-              type="search"
-              value={userSearch}
-              onChange={(event) => setUserSearch(event.target.value)}
-              placeholder="Nome, e-mail ou ID"
-              aria-label="Pesquisar usuário por nome, e-mail ou ID"
-              style={{ boxSizing: "border-box", width: "100%", padding: "10px 12px", border: "1px solid #adb9b6", borderRadius: 6 }}
-            />
-          </label>
-        )}
 
         <form onSubmit={createUser} style={{ borderTop: "1px solid #dde4e2", borderBottom: "1px solid #dde4e2", padding: "20px 0", margin: "20px 0" }}>
           <h2 style={{ margin: "0 0 16px", fontSize: 20 }}>Criar usuário</h2>
