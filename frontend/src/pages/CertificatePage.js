@@ -63,8 +63,17 @@ export default function CertificatePage({ user, courseTitle, finalGrade, lessons
               <strong>Data de emissão</strong>
               <small>{issueDate}</small>
             </div>
-            <div className="certificate-seal" aria-label="Selo de conclusão">
-              <span className="certificate-seal-text">CONCLUSÃO<br />REGISTRADA</span>
+            <div className="certificate-seal">
+              <img
+                className="certificate-seal-image"
+                src="/images/emblema-de-selo-serrilhado-dourado-isolado_1104427-49617.png"
+                alt="Emblema dourado serrilhado de certificado"
+              />
+              <img
+                className="certificate-seal-overlay"
+                src="/images/Slide5.png"
+                alt="Logotipo GL"
+              />
             </div>
             <div className="certificate-footer-item">
               <span className="certificate-footer-rule" />

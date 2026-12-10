@@ -8,6 +8,7 @@ export default function UsersPage({ onBack, onSelectUser }) {
     { key: "d800", label: "ROMI D800" },
   ];
   const [users, setUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingIds, setSavingIds] = useState(() => new Set());
@@ -151,6 +152,15 @@ export default function UsersPage({ onBack, onSelectUser }) {
     return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("pt-BR");
   };
 
+  const normalizedSearch = userSearch.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+  const filteredUsers = users.filter((user) => {
+    const searchableText = `${user.id} ${user.name} ${user.email}`
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("pt-BR");
+    return searchableText.includes(normalizedSearch);
+  });
+
   return (
     <main style={{ minHeight: "100vh", background: "#f4f6f8", padding: 24 }}>
       <section style={{ maxWidth: 1100, margin: "0 auto", background: "#fff", padding: 24, borderRadius: 12, boxShadow: "0 4px 20px rgba(0,0,0,.08)" }}>
@@ -167,6 +177,20 @@ export default function UsersPage({ onBack, onSelectUser }) {
         {loading && <p>Carregando usuários...</p>}
         {error && <p style={{ color: "#b42318" }}>{error}</p>}
         {createMessage && <p role="status" style={{ color: "#146c43" }}>{createMessage}</p>}
+
+        {!loading && !error && (
+          <label style={{ display: "grid", gap: 6, maxWidth: 480, margin: "0 0 16px" }}>
+            Pesquisar usuário
+            <input
+              type="search"
+              value={userSearch}
+              onChange={(event) => setUserSearch(event.target.value)}
+              placeholder="Nome, e-mail ou ID"
+              aria-label="Pesquisar usuário por nome, e-mail ou ID"
+              style={{ boxSizing: "border-box", width: "100%", padding: "10px 12px", border: "1px solid #adb9b6", borderRadius: 6 }}
+            />
+          </label>
+        )}
 
         <form onSubmit={createUser} style={{ borderTop: "1px solid #dde4e2", borderBottom: "1px solid #dde4e2", padding: "20px 0", margin: "20px 0" }}>
           <h2 style={{ margin: "0 0 16px", fontSize: 20 }}>Criar usuário</h2>
@@ -222,7 +246,7 @@ export default function UsersPage({ onBack, onSelectUser }) {
                 </tr>
               </thead>
               <tbody>
-                {users.map((user) => (
+                {filteredUsers.map((user) => (
                   <tr key={user.id}>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>{user.id}</td>
                     <td style={{ borderBottom: "1px solid #edf1f0", padding: "12px 10px" }}>
@@ -269,6 +293,13 @@ export default function UsersPage({ onBack, onSelectUser }) {
                     </td>
                   </tr>
                 ))}
+                {filteredUsers.length === 0 && (
+                  <tr>
+                    <td colSpan={5 + contentOptions.length} style={{ padding: 18, textAlign: "center", color: "#59686a" }}>
+                      {users.length === 0 ? "Nenhum usuário cadastrado." : "Nenhum usuário encontrado."}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
