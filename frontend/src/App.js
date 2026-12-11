@@ -505,6 +505,13 @@ export default function App() {
     return (
       <MenuPage
         quizzes={selectedCourse.quizzes}
+        manual={selectedCourse.key === "gl250" ? {
+          title: "MANUAL DE PROGRAMAÇÃO E OPERAÇÃO GL250",
+          href: `${process.env.PUBLIC_URL}/manuais/MANUAL%20DE%20PROGRAMA%C3%87%C3%83O%20E%20OPERA%C3%87%C3%83O%20GL%20250.pdf`,
+        } : selectedCourse.key === "d800" ? {
+          title: "MANUAL DE PROGRAMAÇÃO E OPERAÇÃO D800",
+          href: `${process.env.PUBLIC_URL}/manuais/MANUAL%20DE%20PROGRAMA%C3%87%C3%83O%20E%20OPERA%C3%87%C3%83O%20D800.pdf`,
+        } : null}
         courseTitle={selectedCourse.title}
         quizScores={quizScores}
         currentUser={currentUser}

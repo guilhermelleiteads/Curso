@@ -3,6 +3,7 @@ import styles from "../styles";
 
 export default function MenuPage({
   quizzes,
+  manual,
   title,
   onSelectQuiz,
   onBack,
@@ -99,6 +100,26 @@ export default function MenuPage({
             </div>
           );
         })}
+
+        {manual && (
+          <div style={styles.quizCard}>
+            <h2>{manual.title}</h2>
+            <p>Manual de programação e operação do Centro de Torneamento ROMI GL250.</p>
+            <a
+              href={manual.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                ...styles.primaryButton,
+                display: "inline-block",
+                textAlign: "center",
+                textDecoration: "none",
+              }}
+            >
+              Abrir manual
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

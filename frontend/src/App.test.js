@@ -184,15 +184,20 @@ test('restores an existing session on the public learning center', async () => {
   expect(screen.queryByRole('heading', { name: /entre na plataforma/i })).not.toBeInTheDocument();
 });
 
-test('opens the ROMI course menu from its card', async () => {
+test('opens the D800 course menu and provides its manual', async () => {
   render(<App />);
   await enterPlatform();
   fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[1]);
 
   expect(screen.getByRole('heading', { name: /curso centro de usinagem romi d800/i })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /manual de programação e operação d800/i })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /abrir manual/i })).toHaveAttribute(
+    'href',
+    '/manuais/MANUAL%20DE%20PROGRAMA%C3%87%C3%83O%20E%20OPERA%C3%87%C3%83O%20D800.pdf'
+  );
 });
 
-test('opens the GL250 course and lists quizzes 1 to 9', async () => {
+test('opens the GL250 course, lists quizzes 1 to 9, and provides its manual', async () => {
   render(<App />);
   await enterPlatform();
   fireEvent.click(screen.getAllByRole('button', { name: /acessar curso/i })[0]);
@@ -202,6 +207,11 @@ test('opens the GL250 course and lists quizzes 1 to 9', async () => {
     const formattedNumber = String(quizNumber).padStart(2, '0');
     expect(screen.getByRole('heading', { name: new RegExp(`${formattedNumber} -`, 'i') })).toBeInTheDocument();
   }
+  expect(screen.getByRole('heading', { name: /manual centro de torneamento romi gl250/i })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /abrir manual/i })).toHaveAttribute(
+    'href',
+    '/manuais/MANUAL%20DE%20PROGRAMA%C3%87%C3%83O%20E%20OPERA%C3%87%C3%83O%20GL%20250.pdf'
+  );
 
   fireEvent.click(screen.getAllByRole('button', { name: /iniciar aula/i })[0]);
   expect(screen.getByTitle(/01 - coordenadas no torno cnc/i)).toHaveAttribute(
