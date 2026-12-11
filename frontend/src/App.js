@@ -11,6 +11,7 @@ import AuthPage from "./pages/AuthPage";
 import UsersPage from "./pages/UsersPage";
 import UserProgressPage from "./pages/UserProgressPage";
 import CertificatePage from "./pages/CertificatePage";
+import ApostilasPage from "./pages/ApostilasPage";
 import { apiUrl } from "./api";
 
 const COURSE_TITLES = {
@@ -461,6 +462,14 @@ export default function App() {
     );
   }
 
+  if (screen === "apostilas") {
+    if (!currentUser) {
+      setScreen("auth");
+      return null;
+    }
+    return <ApostilasPage onBack={returnHome} />;
+  }
+
   if (screen === "home") {
     return (
       <HomePage
@@ -481,6 +490,7 @@ export default function App() {
         onOpenUsers={() => setScreen("users")}
         onOpenCourse={() => openCourse("d800")}
         onOpenGl250Course={() => openCourse("gl250")}
+        onOpenApostilas={() => setScreen("apostilas")}
         onOpenQuestionnaires={() => openCourse("universoMecanica")}
         onOpenCertificate={(certificate) => {
           setSelectedCertificate(certificate);

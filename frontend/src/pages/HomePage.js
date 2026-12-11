@@ -19,6 +19,7 @@ export default function HomePage({
   progressLoadError = "",
   accessRequestError = "",
   onRetryProgress,
+  onOpenApostilas,
 }) {
   const userKey = user?.id || user?.email || "anonymous";
 
@@ -394,6 +395,45 @@ export default function HomePage({
                 scoreCourseTitle="🎓 Curso Centro de Usinagem ROMI D800"
                 courseQuizzes={d800Quizzes}
               />
+            </div>
+          </section>
+
+          <section style={styles.quizCard}>
+            <h2>📚 Apostilas TopSolid</h2>
+            <img
+              src={`${process.env.PUBLIC_URL}/images/courses/222-3891-5313.jpg`}
+              alt="Apostilas TopSolid"
+              style={{
+                display: "block",
+                width: "100%",
+                aspectRatio: "16 / 9",
+                objectFit: "cover",
+                marginBottom: 16,
+                borderRadius: 10,
+              }}
+            />
+            <p>Apostilas em PDF com tutoriais e conteúdos sobre o software TopSolid.</p>
+            <div style={{
+              display: "flex",
+              width: "100%",
+              alignItems: "stretch",
+              justifyContent: "center",
+              gap: 4,
+            }}>
+              <button
+                type="button"
+                style={{
+                  ...styles.primaryButton,
+                  flex: "1 1 100%",
+                  minWidth: 0,
+                  padding: "10px 6px",
+                  fontSize: 12,
+                  whiteSpace: "nowrap",
+                }}
+                onClick={user ? onOpenApostilas : onLogin}
+              >
+                {user ? "Acessar apostilas" : "Entrar para acessar"}
+              </button>
             </div>
           </section>
         </div>
